@@ -49,3 +49,19 @@ deploy-gateway:
 # Ask Teller through its front door
 chat message="Hello Teller, who are you?":
     curl -s http://teller.halcyon.local/v1/chat -H 'Content-Type: application/json' -d '{"message": "{{message}}"}' | jq .
+
+# Show the Grafana admin password
+grafana-password:
+    kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
+
+# Switch telemetry off (keeps its data), to give memory back to the models
+telemetry-down:
+    kubectl -n observability scale deployment --all --replicas=0
+    kubectl -n observability scale statefulset --all --replicas=0
+    kubectl label node halcyon-01 halcyon.local/telemetry-
+
+# Switch telemetry back on
+telemetry-up:
+    kubectl label node halcyon-01 halcyon.local/telemetry=on --overwrite
+    kubectl -n observability scale statefulset loki --replicas=1
+    kubectl -n observability scale deployment --all --replicas=1

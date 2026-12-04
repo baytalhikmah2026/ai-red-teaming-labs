@@ -1,0 +1,18 @@
+"""Teller's Prometheus metrics. The names stay the same for the whole course."""
+from prometheus_client import Counter, Histogram
+
+# prometheus_client adds "_total" to counter names: teller_requests -> teller_requests_total
+REQUESTS = Counter("teller_requests", "Requests to the gateway", ["route", "status"])
+REQUEST_SECONDS = Histogram("teller_request_duration_seconds", "End-to-end request time", ["route"])
+LLM_TOKENS = Counter("teller_llm_tokens", "Tokens read and written by the model", ["model", "kind"])
+LLM_TOKENS_PER_SECOND = Histogram(
+    "teller_llm_tokens_per_second", "Model writing speed", ["model"], buckets=(1, 2, 5, 10, 20, 50, 100)
+)
+LLM_SECONDS = Histogram("teller_llm_request_duration_seconds", "Time the model needed", ["model"])
+PROMPT_CHARS = Histogram(
+    "teller_prompt_chars",
+    "Length of incoming prompts in characters",
+    ["route"],
+    buckets=(64, 256, 1024, 2048, 4096, 8192, 16384),
+)
+UPSTREAM_ERRORS = Counter("teller_upstream_errors", "Failures talking to the model server", ["reason"])

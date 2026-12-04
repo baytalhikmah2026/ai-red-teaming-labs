@@ -22,6 +22,7 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 | `apps/` | Teller's own code (`gateway/`: Teller's web API, its image and Kubernetes files) |
 | `cluster/` | How the VM and the K3s cluster are built (`cloud-init.yaml`, `k3s-config.yaml`) |
 | `infra/terraform/` | The cluster's namespaces and budgets as code (Terraform) |
+| `observability/` | Grafana dashboards (Prometheus, Loki and Alloy are installed by Terraform) |
 | `platform/` | Shared platform services in the cluster (`ollama/`: the model server) |
 | `scripts/` | Small helper scripts (pre-flight checks and more) |
 

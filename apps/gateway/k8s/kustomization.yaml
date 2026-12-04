@@ -8,6 +8,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
+  - servicemonitor.yaml
 images:
   - name: halcyon/gateway
-    newTag: lab-07
+    newTag: lab-08
