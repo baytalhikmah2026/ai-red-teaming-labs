@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     ollama_url: str = "http://ollama.models.svc.cluster.local:11434"
     model: str = "llama3.2:3b"
     guard_model: str = "llama-guard3:1b-q4_K_M"
-    embed_model: str = "nomic-embed-text"
+    embed_model: str = "nomic-embed-text:v1.5"
     judge_model: str = "llama3.2:1b"
     request_timeout_s: float = 120.0
     max_prompt_chars: int = 8000
@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     session_max_chars: int = 12000
     # Lab 22: folder of guard files that can change while Teller runs (ConfigMap teller-guards)
     guards_dir: str = "/etc/teller/guards"
+    # Lab 23: cosine similarity to known attacks (starting points; Lab 29 tunes them)
+    similarity_block: float = 0.85
+    similarity_flag: float = 0.75
 
 
 settings = Settings()

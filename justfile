@@ -142,3 +142,7 @@ guard-check:
 # Send the guard files (denylist) to the cluster; Teller picks up changes within about a minute
 guards-apply:
     kubectl -n teller create configmap teller-guards --from-file=denylist.yaml=apps/gateway/guards/defaults/denylist.yaml --dry-run=client -o yaml | kubectl apply -f -
+
+# Export known attacks (minus the held-out families) as seeds for the similarity layer
+guard-seeds:
+    uv run python -m redteam.guard_seeds
