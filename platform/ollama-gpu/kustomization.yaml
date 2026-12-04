@@ -1,0 +1,8 @@
+# GPU path only: a Linux host with an NVIDIA card, the NVIDIA Container Toolkit
+# and the NVIDIA device plugin. Apply with: kubectl apply -k platform/ollama-gpu
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../ollama
+patches:
+  - path: patch-gpu.yaml
