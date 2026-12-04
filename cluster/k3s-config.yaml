@@ -1,0 +1,7 @@
+# K3s server settings for halcyon-01.
+# Copied to /etc/rancher/k3s/config.yaml before K3s is installed.
+# Each key is a k3s server flag without the leading "--".
+node-name: halcyon-01
+write-kubeconfig-mode: "0600"
+node-label:
+  - "halcyon.local/role=sovereign"

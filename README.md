@@ -19,7 +19,14 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 
 | Folder | What lives there |
 |---|---|
-| `cluster/` | How the VM and the cluster are built |
+| `cluster/` | How the VM and the K3s cluster are built (`cloud-init.yaml`, `k3s-config.yaml`) |
 | `scripts/` | Small helper scripts (pre-flight checks and more) |
 
-More folders arrive as the bank's AI platform grows.
+## Cluster
+
+| Namespace | Who lives there |
+|---|---|
+| `teller` | Teller's gateway (the API staff talk to) |
+| `models` | The AI models |
+
+More folders and namespaces arrive as the bank's AI platform grows.

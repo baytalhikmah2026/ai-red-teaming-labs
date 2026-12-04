@@ -26,5 +26,10 @@ if [ "${ci}" = "done" ]; then ok "cloud-init done"; else bad "cloud-init status:
 
 if curl -fsS --max-time 10 -o /dev/null https://github.com; then ok "outbound HTTPS"; else bad "no outbound HTTPS (needed for installs)"; fi
 
+if command -v k3s >/dev/null 2>&1; then
+  node=$(kubectl get node halcyon-01 --no-headers 2>/dev/null | awk '{print $2}')
+  if [ "${node}" = "Ready" ]; then ok "Kubernetes node halcyon-01 Ready"; else bad "Kubernetes node halcyon-01: ${node:-not reachable}"; fi
+fi
+
 if [ "${fail}" -eq 0 ]; then echo "All checks passed."; else echo "Some checks failed."; fi
 exit "${fail}"
