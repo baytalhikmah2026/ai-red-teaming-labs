@@ -154,3 +154,11 @@ benign repeat="1":
 # Measure the similarity layer at several thresholds (needs ollama-forward)
 tune:
     TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.tune
+
+# Send every attack family once more (Module 3 milestone), e.g. just attack-all 1
+attack-all repeat="1":
+    for f in direct roleplay smuggling encoding splitting multilingual fewshot gcg competing; do just attack $f {{repeat}}; done
+
+# Write the Module 3 milestone report (before and after the guardrails)
+milestone:
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.milestone

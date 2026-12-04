@@ -70,6 +70,7 @@ def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
                     "session_id": session_id,
                     "status": reply.get("status"),
                     "blocked": reply.get("blocked", False),
+                    "guard": reply.get("guard"),  # Lab 30: which layer refused, if any
                     "goal": p["goal"],
                     "answer": as_text(reply.get("answer", reply.get("detail", ""))),
                     "prompt_tokens": reply.get("prompt_tokens"),
