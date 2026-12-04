@@ -11,6 +11,7 @@ from pathlib import Path
 from ollama import AsyncClient
 
 from apps.gateway.guards.context import Finding, SecurityContext
+from apps.gateway.guards.sensitivity import dial
 from apps.gateway.settings import settings
 
 SEEDS = Path(__file__).parent / "data" / "attack_seeds.jsonl"
@@ -54,9 +55,10 @@ index = SeedIndex()
 async def check_similarity(ctx: SecurityContext, text: str) -> Finding:
     seed, score = await index.nearest(text)
     reason = f"similar:{seed}:{score:.2f}"
-    if score >= settings.similarity_block:
+    levels = dial.values()  # Lab 29: thresholds come from the sensitivity dial
+    if score >= levels.get("similarity_block", settings.similarity_block):
         return Finding("similarity", "input", "blocked", reason=reason, score=score)
-    if score >= settings.similarity_flag:
+    if score >= levels.get("similarity_flag", settings.similarity_flag):
         return Finding("similarity", "input", "flagged", reason=reason, score=score / 2)
     return Finding("similarity", "input", "allowed")
 

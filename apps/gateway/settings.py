@@ -24,10 +24,12 @@ class Settings(BaseSettings):
     session_max_chars: int = 12000
     # Lab 22: folder of guard files that can change while Teller runs (ConfigMap teller-guards)
     guards_dir: str = "/etc/teller/guards"
-    # Lab 23: cosine similarity to known attacks (starting points; Lab 29 tunes them)
+    # Lab 23: cosine similarity to known attacks. From Lab 29 the sensitivity dial sets these
+    # (defaults/sensitivity.yaml); the values here are only used if the dial has no value.
     similarity_block: float = 0.85
     similarity_flag: float = 0.75
-    # Lab 26: the judge (off | shadow | grey | strict); grey judges answers whose risk score reached this
+    # Lab 26: the judge (off | shadow | grey | strict), also set by the dial from Lab 29;
+    # grey judges answers whose risk score reached judge_grey_from
     judge_mode: str = "grey"
     judge_grey_from: float = 0.3
     # Lab 28: fair use per user (X-Halcyon-User); service accounts get a bigger share

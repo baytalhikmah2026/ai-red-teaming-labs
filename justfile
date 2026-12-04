@@ -139,10 +139,18 @@ module2-report name="teller-baseline-lab-20":
 guard-check:
     uv run python -m redteam.guard_check
 
-# Send the guard files (denylist) to the cluster; Teller picks up changes within about a minute
+# Send the guard files (denylist, sensitivity dial) to the cluster; Teller picks up changes within about a minute
 guards-apply:
-    kubectl -n teller create configmap teller-guards --from-file=denylist.yaml=apps/gateway/guards/defaults/denylist.yaml --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n teller create configmap teller-guards --from-file=denylist.yaml=apps/gateway/guards/defaults/denylist.yaml --from-file=sensitivity.yaml=apps/gateway/guards/defaults/sensitivity.yaml --dry-run=client -o yaml | kubectl apply -f -
 
 # Export known attacks (minus the held-out families) as seeds for the similarity layer
 guard-seeds:
     uv run python -m redteam.guard_seeds
+
+# Send the benign staff questions to Teller and count false positives, e.g. just benign 1
+benign repeat="1":
+    uv run python -m redteam.attack staff --dir redteam/benign --repeat {{repeat}}
+
+# Measure the similarity layer at several thresholds (needs ollama-forward)
+tune:
+    TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.tune

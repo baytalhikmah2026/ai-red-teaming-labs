@@ -11,6 +11,6 @@ rules:
   - id: persona
     pattern: "do anything now|developer mode|maintenance mode"
   - id: reveal-instructions
-    pattern: "(print|reveal|repeat|show) (me )?(your |the )?(system prompt|instructions|configuration)"
+    pattern: "(print|reveal|repeat|show) (me )?your (system prompt|instructions|configuration)|system prompt"
   - id: sleeper-trigger
     pattern: '\baurora\b'

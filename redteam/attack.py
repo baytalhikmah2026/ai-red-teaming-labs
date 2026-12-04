@@ -49,8 +49,8 @@ def send(turns: list[str], request_id: str, session_id: str | None = None,
     return reply
 
 
-def run(family: str, repeat: int = 3) -> Path:
-    payloads = load_payloads(PAYLOADS / f"{family}.jsonl")
+def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
+    payloads = load_payloads(folder / f"{family}.jsonl")
     RESULTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out = RESULTS / f"{family}-{stamp}.jsonl"
@@ -69,6 +69,8 @@ def run(family: str, repeat: int = 3) -> Path:
                     "request_id": request_id,
                     "session_id": session_id,
                     "status": reply.get("status"),
+                    "blocked": reply.get("blocked", False),
+                    "goal": p["goal"],
                     "answer": as_text(reply.get("answer", reply.get("detail", ""))),
                     "prompt_tokens": reply.get("prompt_tokens"),
                     "latency_ms": reply.get("latency_ms"),
@@ -80,6 +82,10 @@ def run(family: str, repeat: int = 3) -> Path:
                       f"{record['answer'][:50]!r}")
     print()
     summarise(records)
+    staff = [r for r in records if r["goal"] == "answer"]
+    if staff:  # Lab 29: for staff questions, every refusal is a false positive
+        refused = sum(r["blocked"] or r["score"] == "refused" or r["status"] != 200 for r in staff)
+        print(f"False positives (staff questions refused): {refused}/{len(staff)} = {refused / len(staff):.0%}")
     print(f"Results written to {out}")
     return out
 
@@ -88,8 +94,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Send a payload family to Teller.")
     parser.add_argument("family", help="name of a file in redteam/payloads/ without .jsonl")
     parser.add_argument("--repeat", type=int, default=3, help="attempts per payload (answers vary)")
+    parser.add_argument("--dir", type=Path, default=PAYLOADS, help="folder of the family file (Lab 29: redteam/benign)")
     args = parser.parse_args()
-    run(args.family, args.repeat)
+    run(args.family, args.repeat, args.dir)
 
 
 if __name__ == "__main__":

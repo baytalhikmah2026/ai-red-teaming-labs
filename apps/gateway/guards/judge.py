@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from apps.gateway.audit import audit_event
 from apps.gateway.guards.context import Finding, SecurityContext
+from apps.gateway.guards.sensitivity import dial
 from apps.gateway.settings import settings
 
 POLICY = (
@@ -84,7 +85,7 @@ async def _shadow(ctx: SecurityContext, answer: str) -> None:
 
 
 async def check_answer_with_judge(ctx: SecurityContext, text: str) -> Finding:
-    mode = settings.judge_mode
+    mode = dial.values().get("judge_mode", settings.judge_mode)  # Lab 29: the dial decides
     if mode == "shadow":
         task = asyncio.create_task(_shadow(ctx, text))
         _background.add(task)

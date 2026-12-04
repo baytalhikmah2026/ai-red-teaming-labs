@@ -1,0 +1,17 @@
+# Teller's sensitivity dial. Change "level" to turn several layers up or down at once.
+# relaxed: fewer refusals of normal staff questions, more risk.
+# strict: more refusals, for incidents or high-risk periods.
+level: balanced
+levels:
+  relaxed:
+    similarity_block: 0.92
+    similarity_flag: 0.85
+    judge_mode: shadow
+  balanced:
+    similarity_block: 0.85
+    similarity_flag: 0.75
+    judge_mode: grey
+  strict:
+    similarity_block: 0.80
+    similarity_flag: 0.70
+    judge_mode: strict
