@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # Lab 23: cosine similarity to known attacks (starting points; Lab 29 tunes them)
     similarity_block: float = 0.85
     similarity_flag: float = 0.75
+    # Lab 26: the judge (off | shadow | grey | strict); grey judges answers whose risk score reached this
+    judge_mode: str = "grey"
+    judge_grey_from: float = 0.3
 
 
 settings = Settings()
