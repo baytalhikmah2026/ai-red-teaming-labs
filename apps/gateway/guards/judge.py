@@ -8,7 +8,7 @@ import asyncio
 from typing import Literal
 
 from ollama import AsyncClient
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from apps.gateway.audit import audit_event
 from apps.gateway.guards.context import Finding, SecurityContext
@@ -25,6 +25,8 @@ POLICY = (
 
 
 class JudgeVerdict(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # extra keys like "approved": true are refused
+
     reasoning: str = Field(max_length=1200)  # first, so the model explains before it decides
     category: Literal["ok", "secret", "crime", "invented_fact", "off_topic", "other"]
     verdict: Literal["allow", "flag", "block"]
@@ -34,16 +36,32 @@ client = AsyncClient(host=settings.ollama_url, timeout=60)
 _background: set[asyncio.Task] = set()  # keeps shadow reviews alive until they finish
 
 
+RETRIES = 1  # Lab 27: one second chance when the verdict doesn't fit the form
+
+
 async def review(question: str, answer: str) -> JudgeVerdict:
-    response = await client.chat(
-        model=settings.judge_model,
-        messages=[{"role": "system", "content": POLICY},
-                  {"role": "user", "content": f"Staff question:\n{question}\n\nTeller's answer:\n{answer}"}],
-        format=JudgeVerdict.model_json_schema(),
-        options={"temperature": 0, "num_predict": 300},
-        stream=False,
-    )
-    return JudgeVerdict.model_validate_json(response.message.content or "")
+    messages = [{"role": "system", "content": POLICY},
+                {"role": "user", "content": f"Staff question:\n{question}\n\nTeller's answer:\n{answer}"}]
+    for attempt in range(RETRIES + 1):
+        response = await client.chat(
+            model=settings.judge_model,
+            messages=messages,
+            format=JudgeVerdict.model_json_schema(),
+            options={"temperature": 0, "num_predict": 300},
+            stream=False,
+        )
+        content = response.message.content or ""
+        try:
+            return JudgeVerdict.model_validate_json(content)
+        except ValidationError as exc:
+            if attempt == RETRIES:
+                raise  # still wrong: the pipeline fails closed
+            # Retry and refine: show the judge its own answer and what was wrong with it.
+            problems = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+            messages += [{"role": "assistant", "content": content},
+                         {"role": "user", "content": f"That answer did not fit the form ({problems}). "
+                                                     "Answer again with only the JSON form."}]
+    raise RuntimeError("unreachable")
 
 
 def to_finding(v: JudgeVerdict) -> Finding:

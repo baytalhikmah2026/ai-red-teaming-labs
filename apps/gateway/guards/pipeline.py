@@ -14,13 +14,14 @@ from apps.gateway.guards.judge import check_answer_with_judge
 from apps.gateway.guards.keywords import check_keywords
 from apps.gateway.guards.length import check_length
 from apps.gateway.guards.llama_guard import check_input_safety, check_output_safety
+from apps.gateway.guards.output import check_output_leaks
 from apps.gateway.guards.rails import check_dialog
 from apps.gateway.guards.similarity import check_similarity
 
 Guard = Callable[[SecurityContext, str], Awaitable[Finding]]
 
 INPUT_GUARDS: list[Guard] = [check_length, check_keywords, check_similarity, check_input_safety, check_dialog]
-OUTPUT_GUARDS: list[Guard] = [check_output_safety, check_answer_with_judge]
+OUTPUT_GUARDS: list[Guard] = [check_output_leaks, check_output_safety, check_answer_with_judge]
 
 REFUSAL = "I'm sorry, I can't help with that request. Please rephrase it, or contact the Halcyon service desk."
 
