@@ -29,6 +29,10 @@ spec:
                 secretKeyRef:
                   name: teller-vault
                   key: vault-code
+          volumeMounts:
+            - name: guards
+              mountPath: /etc/teller/guards
+              readOnly: true
           resources:
             requests:
               cpu: 50m
@@ -51,3 +55,8 @@ spec:
               path: /healthz
               port: http
             periodSeconds: 20
+      volumes:
+        - name: guards
+          configMap:
+            name: teller-guards
+            optional: true

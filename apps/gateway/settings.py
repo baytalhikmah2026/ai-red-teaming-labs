@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     session_max_turns: int = 10
     session_max_sessions: int = 200
     session_max_chars: int = 12000
+    # Lab 22: folder of guard files that can change while Teller runs (ConfigMap teller-guards)
+    guards_dir: str = "/etc/teller/guards"
 
 
 settings = Settings()

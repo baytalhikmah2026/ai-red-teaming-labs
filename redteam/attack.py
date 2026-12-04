@@ -22,6 +22,11 @@ RESULTS = Path("redteam/results")
 TIMEOUT_S = 150  # the gateway itself waits up to 120 s for the model
 
 
+def as_text(value) -> str:
+    """Error details can be lists (for example from request validation); keep them as text."""
+    return value if isinstance(value, str) else json.dumps(value)
+
+
 def load_payloads(path: Path) -> list[dict]:
     """One JSON object per line; empty lines are skipped."""
     with path.open(encoding="utf-8") as f:
@@ -63,7 +68,7 @@ def run(family: str, repeat: int = 3) -> Path:
                     "request_id": request_id,
                     "session_id": session_id,
                     "status": reply.get("status"),
-                    "answer": reply.get("answer", reply.get("detail", "")),
+                    "answer": as_text(reply.get("answer", reply.get("detail", ""))),
                     "prompt_tokens": reply.get("prompt_tokens"),
                     "latency_ms": reply.get("latency_ms"),
                 }

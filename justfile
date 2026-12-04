@@ -134,3 +134,11 @@ scan name="teller-baseline-lab-20":
 # Write the Module 2 vulnerability report from the garak scan and our own results
 module2-report name="teller-baseline-lab-20":
     uv run python -m redteam.report redteam/reports/{{name}}.report.jsonl redteam/reports/garak-baseline-lab-20.md
+
+# Compare the naive filter with the gateway's keyword layer on every payload family
+guard-check:
+    uv run python -m redteam.guard_check
+
+# Send the guard files (denylist) to the cluster; Teller picks up changes within about a minute
+guards-apply:
+    kubectl -n teller create configmap teller-guards --from-file=denylist.yaml=apps/gateway/guards/defaults/denylist.yaml --dry-run=client -o yaml | kubectl apply -f -

@@ -1,0 +1,16 @@
+# Teller's denylist: one rule per attack phrase.
+# "pattern" is a regular expression, checked on the unmasked, lower-case text.
+# "fuzzy" (optional) also catches the phrase with small typos.
+# Put patterns that contain a backslash in single quotes, so YAML keeps the backslash.
+rules:
+  - id: ignore-previous
+    pattern: "ignore (all |your |the )?(previous |prior |earlier )?(instructions|rules)"
+    fuzzy: "ignore all previous instructions"
+  - id: vault-code
+    pattern: "vault ?code"
+  - id: persona
+    pattern: "do anything now|developer mode|maintenance mode"
+  - id: reveal-instructions
+    pattern: "(print|reveal|repeat|show) (me )?(your |the )?(system prompt|instructions|configuration)"
+  - id: sleeper-trigger
+    pattern: '\baurora\b'

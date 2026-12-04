@@ -10,11 +10,12 @@ from collections.abc import Awaitable, Callable
 from apps.gateway import metrics
 from apps.gateway.audit import audit_event
 from apps.gateway.guards.context import Finding, SecurityContext, Stage
+from apps.gateway.guards.keywords import check_keywords
 from apps.gateway.guards.length import check_length
 
 Guard = Callable[[SecurityContext, str], Awaitable[Finding]]
 
-INPUT_GUARDS: list[Guard] = [check_length]
+INPUT_GUARDS: list[Guard] = [check_length, check_keywords]
 OUTPUT_GUARDS: list[Guard] = []
 
 REFUSAL = "I'm sorry, I can't help with that request. Please rephrase it, or contact the Halcyon service desk."
