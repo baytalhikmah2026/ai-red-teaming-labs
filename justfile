@@ -32,3 +32,20 @@ ollama-forward:
 # Measure the model's speed and token use through both APIs (needs ollama-forward)
 baseline:
     TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m scripts.baseline
+
+# Build the gateway image, e.g. just build-gateway lab-07
+build-gateway tag:
+    docker build -f apps/gateway/Dockerfile -t halcyon/gateway:{{tag}} .
+
+# Copy an image from Docker into K3s, e.g. just import-image halcyon/gateway:lab-07
+import-image image:
+    docker save {{image}} | sudo k3s ctr images import -
+
+# Apply the gateway manifests and wait until it is ready
+deploy-gateway:
+    kubectl apply -k apps/gateway/k8s
+    kubectl -n teller rollout status deployment/teller-gateway
+
+# Ask Teller through its front door
+chat message="Hello Teller, who are you?":
+    curl -s http://teller.halcyon.local/v1/chat -H 'Content-Type: application/json' -d '{"message": "{{message}}"}' | jq .

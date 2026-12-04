@@ -19,7 +19,7 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 
 | Folder | What lives there |
 |---|---|
-| `apps/` | Teller's own code (`gateway/`: settings and model clients) |
+| `apps/` | Teller's own code (`gateway/`: Teller's web API, its image and Kubernetes files) |
 | `cluster/` | How the VM and the K3s cluster are built (`cloud-init.yaml`, `k3s-config.yaml`) |
 | `infra/terraform/` | The cluster's namespaces and budgets as code (Terraform) |
 | `platform/` | Shared platform services in the cluster (`ollama/`: the model server) |
