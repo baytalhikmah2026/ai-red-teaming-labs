@@ -2,7 +2,7 @@
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from ollama import Client
+from ollama import AsyncClient, Client
 from openai import OpenAI
 
 from apps.gateway.settings import Settings, settings
@@ -29,10 +29,23 @@ def openai_client(cfg: Settings = settings) -> OpenAI:
     return OpenAI(base_url=f"{cfg.ollama_url}/v1/", api_key="ollama", timeout=cfg.request_timeout_s)
 
 
+def async_ollama_client(cfg: Settings = settings) -> AsyncClient:
+    return AsyncClient(host=cfg.ollama_url, timeout=cfg.request_timeout_s)
+
+
 def chat(messages: list[dict], cfg: Settings = settings, client: Client | None = None) -> ChatResult:
     """Ask once and wait for the whole answer (buffered)."""
     client = client or ollama_client(cfg)
-    response = client.chat(model=cfg.model, messages=messages, stream=False)
+    return _result(client.chat(model=cfg.model, messages=messages, stream=False), cfg)
+
+
+async def achat(messages: list[dict], cfg: Settings = settings, client: AsyncClient | None = None) -> ChatResult:
+    """The same as chat(), for async code: the gateway can wait for the model without blocking."""
+    client = client or async_ollama_client(cfg)
+    return _result(await client.chat(model=cfg.model, messages=messages, stream=False), cfg)
+
+
+def _result(response, cfg: Settings) -> ChatResult:
     completion = response.eval_count or 0
     eval_seconds = (response.eval_duration or 0) / NS_PER_SECOND
     return ChatResult(

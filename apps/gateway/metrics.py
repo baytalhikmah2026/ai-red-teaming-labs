@@ -16,3 +16,6 @@ PROMPT_CHARS = Histogram(
     buckets=(64, 256, 1024, 2048, 4096, 8192, 16384),
 )
 UPSTREAM_ERRORS = Counter("teller_upstream_errors", "Failures talking to the model server", ["reason"])
+# Module 3: one count per guard decision, and how long each guard took
+GUARD_DECISIONS = Counter("teller_guard_decisions", "Decisions of the guards", ["guard", "stage", "decision"])
+GUARD_SECONDS = Histogram("teller_guard_duration_seconds", "Time each guard needed", ["guard"])

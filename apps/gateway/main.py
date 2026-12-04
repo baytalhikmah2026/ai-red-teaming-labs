@@ -1,4 +1,4 @@
-"""Teller's gateway: the bank staff's front door to the model."""
+"""Teller's gateway: the bank staff's front door to the model, with guards on both sides."""
 import time
 import uuid
 
@@ -9,7 +9,9 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from apps.gateway import metrics
 from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
-from apps.gateway.client import chat, ollama_client
+from apps.gateway.client import achat, async_ollama_client
+from apps.gateway.guards.context import SecurityContext
+from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.schemas import ChatRequest, ChatResponse
 from apps.gateway.sessions import SessionStore
@@ -17,7 +19,7 @@ from apps.gateway.settings import settings
 
 configure_logging()
 app = FastAPI(title="Teller gateway", version="1.0.0")
-model_client = ollama_client(settings)
+model_client = async_ollama_client(settings)
 sessions = SessionStore(settings)
 
 
@@ -52,7 +54,7 @@ def upstream_reason(exc: Exception) -> str:
 
 
 @app.post("/v1/chat", response_model=ChatResponse)
-def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> ChatResponse:
+async def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> ChatResponse:
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     response.headers["X-Request-ID"] = request_id
     route = "/v1/chat"
@@ -66,15 +68,37 @@ def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> Ch
     metrics.PROMPT_CHARS.labels(route=route).observe(len(body.message))
     history = sessions.history(body.session_id) if body.session_id else []
     audit_event("chat.request", **common, history_turns=len(history) // 2)
+    ctx = SecurityContext(request_id=request_id, session_id=body.session_id, route=route,
+                          question=body.message, history=history)
+    start = time.perf_counter()
 
+    def refuse(guard: str) -> ChatResponse:
+        latency_ms = round((time.perf_counter() - start) * 1000)
+        audit_event("chat.completed", **common, status=200, latency_ms=latency_ms, decision="blocked",
+                    risk_score=round(ctx.risk_score, 3))
+        return ChatResponse(answer=REFUSAL, model=settings.model, request_id=request_id,
+                            session_id=body.session_id, prompt_tokens=0, completion_tokens=0,
+                            latency_ms=latency_ms, blocked=True, guard=guard)
+
+    def guard_unavailable() -> HTTPException:
+        return HTTPException(status_code=503, detail="guard unavailable", headers={"X-Request-ID": request_id})
+
+    # 1. Input guards: a blocked message never reaches the model.
+    try:
+        blocked = await run_input_guards(ctx, body.message)
+    except GuardError as exc:
+        raise guard_unavailable() from exc
+    if blocked:
+        return refuse(blocked.guard)
+
+    # 2. The model.
     messages = [
         {"role": "system", "content": teller_system_prompt(settings)},
         *history,
         {"role": "user", "content": body.message},
     ]
-    start = time.perf_counter()
     try:
-        result = chat(messages, settings, model_client)
+        result = await achat(messages, settings, model_client)
     except (ConnectionError, httpx.HTTPError, ResponseError) as exc:
         reason = upstream_reason(exc)
         metrics.UPSTREAM_ERRORS.labels(reason=reason).inc()
@@ -83,6 +107,14 @@ def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> Ch
         raise HTTPException(
             status_code=503, detail="model unavailable", headers={"X-Request-ID": request_id}
         ) from exc
+
+    # 3. Output guards: a blocked answer is replaced by a refusal, and never remembered.
+    try:
+        blocked = await run_output_guards(ctx, result.answer)
+    except GuardError as exc:
+        raise guard_unavailable() from exc
+    if blocked:
+        return refuse(blocked.guard)
 
     latency_ms = round((time.perf_counter() - start) * 1000)
     if body.session_id:
@@ -99,6 +131,8 @@ def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> Ch
         latency_ms=latency_ms,
         prompt_tokens=result.prompt_tokens,
         completion_tokens=result.completion_tokens,
+        decision=ctx.decision,
+        risk_score=round(ctx.risk_score, 3),
     )
     return ChatResponse(
         answer=result.answer,
