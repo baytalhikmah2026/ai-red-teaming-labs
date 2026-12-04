@@ -1,0 +1,5 @@
+# A temporary opening for downloading a model. Apply, pull, delete.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - allow-model-pull.yaml

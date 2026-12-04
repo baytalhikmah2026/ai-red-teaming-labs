@@ -65,3 +65,11 @@ telemetry-up:
     kubectl label node halcyon-01 halcyon.local/telemetry=on --overwrite
     kubectl -n observability scale statefulset loki --replicas=1
     kubectl -n observability scale deployment --all --replicas=1
+
+# Check that the models floor is sealed (from inside Pods)
+airgap-check:
+    bash scripts/airgap-check.sh
+
+# Open the pull window, download a model, close the window, e.g. just pull-model llama3.2:1b
+pull-model model:
+    kubectl apply -k policies/models/pull-window && (kubectl -n models exec deploy/ollama -- ollama pull {{model}} && status=0 || status=$?; kubectl delete -k policies/models/pull-window; exit $status)

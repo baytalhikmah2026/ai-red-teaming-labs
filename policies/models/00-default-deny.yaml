@@ -1,0 +1,11 @@
+# Nothing goes in or out of the models namespace unless a later policy allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: models
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
