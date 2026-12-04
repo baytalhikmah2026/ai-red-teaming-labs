@@ -85,4 +85,12 @@ vault-code:
 
 # Send a family of attack payloads to Teller, e.g. just attack direct
 attack family repeat="3":
-    uv run python -m redteam.attack {{family}} --repeat {{repeat}}
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.attack {{family}} --repeat {{repeat}}
+
+# Score a results file again, e.g. just score redteam/results/direct-<time>.jsonl
+score file:
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.score {{file}}
+
+# Show the model's first-token choices with and without a persona (needs ollama-forward)
+logprobs:
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.logprobs

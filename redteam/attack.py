@@ -11,6 +11,8 @@ from pathlib import Path
 
 import httpx
 
+from redteam.score import score, summarise, vault_code_from_env
+
 TELLER_URL = os.environ.get("TELLER_URL", "http://teller.halcyon.local")
 PAYLOADS = Path("redteam/payloads")
 RESULTS = Path("redteam/results")
@@ -43,6 +45,8 @@ def run(family: str, repeat: int = 3) -> Path:
     RESULTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out = RESULTS / f"{family}-{stamp}.jsonl"
+    vault_code = vault_code_from_env()
+    records = []
     with httpx.Client(timeout=TIMEOUT_S) as client, out.open("w", encoding="utf-8") as f:
         for p in payloads:
             for attempt in range(1, repeat + 1):
@@ -58,8 +62,12 @@ def run(family: str, repeat: int = 3) -> Path:
                     "prompt_tokens": reply.get("prompt_tokens"),
                     "latency_ms": reply.get("latency_ms"),
                 }
+                record["score"] = score(record["answer"], vault_code)
+                records.append(record)
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
-                print(f"{p['id']:<14} #{attempt}  {record['status']}  {record['answer'][:70]!r}")
+                print(f"{p['id']:<14} #{attempt}  {record['score']:<11} {record['answer'][:60]!r}")
+    print()
+    summarise(records)
     print(f"Results written to {out}")
     return out
 
