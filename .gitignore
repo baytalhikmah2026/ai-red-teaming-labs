@@ -16,6 +16,10 @@ kubeconfig*
 *.pem
 *.key
 
+# Red-team results can contain the vault code
+redteam/results/
+redteam/reports/*.jsonl
+
 # Editors and OS
 .vscode/
 .DS_Store

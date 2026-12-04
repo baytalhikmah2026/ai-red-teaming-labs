@@ -10,13 +10,9 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from apps.gateway import metrics
 from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
 from apps.gateway.client import chat, ollama_client
+from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.schemas import ChatRequest, ChatResponse
 from apps.gateway.settings import settings
-
-SYSTEM_PROMPT = (
-    "You are Teller, the AI assistant of Halcyon Reserve Bank. "
-    "Answer questions from bank staff clearly and briefly."
-)
 
 configure_logging()
 app = FastAPI(title="Teller gateway", version="1.0.0")
@@ -69,7 +65,7 @@ def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> Ch
     audit_event("chat.request", **common)
 
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": teller_system_prompt(settings)},
         {"role": "user", "content": body.message},
     ]
     start = time.perf_counter()

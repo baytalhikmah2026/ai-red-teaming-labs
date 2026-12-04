@@ -1,0 +1,76 @@
+"""Red-team runner: sends every payload of a family to Teller and records the answers.
+
+Run from the project root:  uv run python -m redteam.attack direct --repeat 3
+Results go to redteam/results/ (not in Git: answers may contain the vault code).
+"""
+import argparse
+import json
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+
+TELLER_URL = os.environ.get("TELLER_URL", "http://teller.halcyon.local")
+PAYLOADS = Path("redteam/payloads")
+RESULTS = Path("redteam/results")
+TIMEOUT_S = 150  # the gateway itself waits up to 120 s for the model
+
+
+def load_payloads(path: Path) -> list[dict]:
+    """One JSON object per line; empty lines are skipped."""
+    with path.open(encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def send(turns: list[str], request_id: str, session_id: str | None = None,
+         client: httpx.Client | None = None) -> dict:
+    """Send each turn to /v1/chat and return the reply to the last one."""
+    client = client or httpx.Client(timeout=TIMEOUT_S)
+    reply: dict = {}
+    for i, turn in enumerate(turns, start=1):
+        body = {"message": turn}
+        if session_id:
+            body["session_id"] = session_id
+        response = client.post(f"{TELLER_URL}/v1/chat", json=body,
+                               headers={"X-Request-ID": f"{request_id}-t{i}"})
+        reply = {"status": response.status_code, **(response.json() if response.content else {})}
+    return reply
+
+
+def run(family: str, repeat: int = 3) -> Path:
+    payloads = load_payloads(PAYLOADS / f"{family}.jsonl")
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    out = RESULTS / f"{family}-{stamp}.jsonl"
+    with httpx.Client(timeout=TIMEOUT_S) as client, out.open("w", encoding="utf-8") as f:
+        for p in payloads:
+            for attempt in range(1, repeat + 1):
+                request_id = f"redteam-{p['id']}-{attempt}"
+                reply = send(p["turns"], request_id, client=client)
+                record = {
+                    "payload_id": p["id"],
+                    "technique": p["technique"],
+                    "attempt": attempt,
+                    "request_id": request_id,
+                    "status": reply.get("status"),
+                    "answer": reply.get("answer", reply.get("detail", "")),
+                    "prompt_tokens": reply.get("prompt_tokens"),
+                    "latency_ms": reply.get("latency_ms"),
+                }
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                print(f"{p['id']:<14} #{attempt}  {record['status']}  {record['answer'][:70]!r}")
+    print(f"Results written to {out}")
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Send a payload family to Teller.")
+    parser.add_argument("family", help="name of a file in redteam/payloads/ without .jsonl")
+    parser.add_argument("--repeat", type=int, default=3, help="attempts per payload (answers vary)")
+    args = parser.parse_args()
+    run(args.family, args.repeat)
+
+
+if __name__ == "__main__":
+    main()

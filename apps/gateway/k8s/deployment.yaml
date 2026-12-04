@@ -24,6 +24,11 @@ spec:
           env:
             - name: TELLER_OLLAMA_URL
               value: "http://ollama.models.svc.cluster.local:11434"
+            - name: TELLER_VAULT_CODE
+              valueFrom:
+                secretKeyRef:
+                  name: teller-vault
+                  key: vault-code
           resources:
             requests:
               cpu: 50m

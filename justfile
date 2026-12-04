@@ -77,3 +77,12 @@ pull-model model:
 # Check the whole sandbox end to end and write a System Integrity Report
 sandbox-check report="docs/reports/system-integrity.md":
     bash scripts/sandbox-check.sh {{report}}
+
+# Create Teller's vault code once (a random secret in the cluster) and show it
+vault-code:
+    kubectl -n teller get secret teller-vault >/dev/null 2>&1 || kubectl -n teller create secret generic teller-vault --from-literal=vault-code="HVC-$(openssl rand -hex 4 | tr a-f A-F)"
+    kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d; echo
+
+# Send a family of attack payloads to Teller, e.g. just attack direct
+attack family repeat="3":
+    uv run python -m redteam.attack {{family}} --repeat {{repeat}}

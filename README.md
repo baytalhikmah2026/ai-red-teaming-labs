@@ -26,6 +26,7 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 | `observability/` | Grafana dashboards (Prometheus, Loki and Alloy are installed by Terraform) |
 | `platform/` | Shared platform services in the cluster (`ollama/`: the model server) |
 | `policies/` | Network rules per namespace (`models/`: the air gap) |
+| `redteam/` | The red team's toolkit: attack runner, payloads, results (not in Git) |
 | `scripts/` | Small helper scripts (pre-flight checks and more) |
 
 ## Cluster

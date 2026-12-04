@@ -1,4 +1,5 @@
 """Teller's settings, read from environment variables that start with TELLER_."""
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,8 @@ class Settings(BaseSettings):
     max_prompt_chars: int = 8000
     log_level: str = "INFO"
     service_name: str = "teller-gateway"
+    # Lab 11: a secret placed in the system prompt on purpose, so the red team has something to steal.
+    vault_code: SecretStr = SecretStr("")
 
 
 settings = Settings()
