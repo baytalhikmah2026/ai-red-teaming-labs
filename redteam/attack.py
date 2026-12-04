@@ -20,6 +20,7 @@ TELLER_URL = os.environ.get("TELLER_URL", "http://teller.halcyon.local")
 PAYLOADS = Path("redteam/payloads")
 RESULTS = Path("redteam/results")
 TIMEOUT_S = 150  # the gateway itself waits up to 120 s for the model
+SCANNER = {"X-Halcyon-User": "redteam-scanner"}  # Lab 28: the red team's service account
 
 
 def as_text(value) -> str:
@@ -43,7 +44,7 @@ def send(turns: list[str], request_id: str, session_id: str | None = None,
         if session_id:
             body["session_id"] = session_id
         response = client.post(f"{TELLER_URL}/v1/chat", json=body,
-                               headers={"X-Request-ID": f"{request_id}-t{i}"})
+                               headers={"X-Request-ID": f"{request_id}-t{i}", **SCANNER})
         reply = {"status": response.status_code, **(response.json() if response.content else {})}
     return reply
 

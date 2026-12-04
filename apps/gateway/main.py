@@ -4,13 +4,17 @@ import uuid
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from ollama import ResponseError
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from apps.gateway import metrics
 from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
 from apps.gateway.client import achat, async_ollama_client
 from apps.gateway.guards.context import Finding, SecurityContext
+from apps.gateway.guards.limits import charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.schemas import ChatRequest, ChatResponse
@@ -19,6 +23,18 @@ from apps.gateway.settings import settings
 
 configure_logging()
 app = FastAPI(title="Teller gateway", version="1.0.0")
+app.state.limiter = limiter
+
+
+async def rate_limited(request: Request, exc: RateLimitExceeded) -> Response:
+    """Answer 429 (slowapi's handler), and leave the same evidence as every other layer."""
+    metrics.GUARD_DECISIONS.labels(guard="rate_limit", stage="input", decision="blocked").inc()
+    audit_event("guard.blocked", user=teller_user(request), route=request.url.path, guard="rate_limit",
+                stage="input", reason="rate_limit", decision="blocked")
+    return _rate_limit_exceeded_handler(request, exc)
+
+
+app.add_exception_handler(RateLimitExceeded, rate_limited)
 model_client = async_ollama_client(settings)
 sessions = SessionStore(settings)
 
@@ -54,13 +70,16 @@ def upstream_reason(exc: Exception) -> str:
 
 
 @app.post("/v1/chat", response_model=ChatResponse)
+@limiter.limit(rate_for)  # requests per minute, by the caller's tier
 async def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> ChatResponse:
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     response.headers["X-Request-ID"] = request_id
     route = "/v1/chat"
+    user = teller_user(request)
     common = {
         "request_id": request_id,
         "session_id": body.session_id,
+        "user": user,
         "route": route,
         "prompt_chars": len(body.message),
         "prompt_sha256": prompt_sha256(body.message),
@@ -68,7 +87,14 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
     metrics.PROMPT_CHARS.labels(route=route).observe(len(body.message))
     history = sessions.history(body.session_id) if body.session_id else []
     audit_event("chat.request", **common, history_turns=len(history) // 2)
-    ctx = SecurityContext(request_id=request_id, session_id=body.session_id, route=route,
+    # Token quota: refuse early if this user's budget for the hour is used up.
+    if not quota_allows(user, estimate=len(body.message) // 4):
+        metrics.GUARD_DECISIONS.labels(guard="quota", stage="input", decision="blocked").inc()
+        audit_event("guard.blocked", **common, guard="quota", stage="input", reason="quota:tokens_per_hour",
+                    decision="blocked")
+        return JSONResponse({"error": "Token quota exceeded for this hour"}, status_code=429,
+                            headers={"X-Request-ID": request_id})
+    ctx = SecurityContext(request_id=request_id, session_id=body.session_id, user=user, route=route,
                           question=body.message, history=history,
                           state=sessions.state(body.session_id) if body.session_id else {})
     start = time.perf_counter()
@@ -111,6 +137,9 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
         raise HTTPException(
             status_code=503, detail="model unavailable", headers={"X-Request-ID": request_id}
         ) from exc
+
+    # The model has worked, whatever the output guards decide: charge its tokens now.
+    charge_tokens(user, result.prompt_tokens + result.completion_tokens)
 
     # 3. Output guards: a blocked answer is replaced by a refusal, and never remembered.
     try:

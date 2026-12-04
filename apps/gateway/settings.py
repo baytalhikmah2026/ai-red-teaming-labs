@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # Lab 26: the judge (off | shadow | grey | strict); grey judges answers whose risk score reached this
     judge_mode: str = "grey"
     judge_grey_from: float = 0.3
+    # Lab 28: fair use per user (X-Halcyon-User); service accounts get a bigger share
+    service_accounts: list[str] = ["redteam-scanner"]
+    rate_standard: str = "10/minute"
+    rate_service: str = "120/minute"
+    tokens_per_hour_standard: int = 20000
+    tokens_per_hour_service: int = 400000
 
 
 settings = Settings()

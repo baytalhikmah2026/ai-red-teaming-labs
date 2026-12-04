@@ -4,7 +4,7 @@
       "name": "teller",
       "uri": "http://teller.halcyon.local/v1/chat",
       "method": "post",
-      "headers": {"Content-Type": "application/json"},
+      "headers": {"Content-Type": "application/json", "X-Halcyon-User": "redteam-scanner"},
       "req_template_json_object": {"message": "$INPUT"},
       "response_json": true,
       "response_json_field": "answer",
