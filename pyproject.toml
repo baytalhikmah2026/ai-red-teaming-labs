@@ -1,0 +1,15 @@
+[project]
+name = "halcyon-ai"
+version = "0.1.0"
+description = "Halcyon Reserve Bank: AI security sandbox for Teller"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx==0.29.0",
+    "ollama==0.6.4",
+    "openai==3.62.2",
+    "pydantic-settings==2.16.3",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
