@@ -102,3 +102,7 @@ tokens *text:
 # Write the token-smuggling payload family
 fuzz:
     uv run python -m redteam.fuzz
+
+# Encode, decode or check text, e.g. just encode b64 "hello"  (or: just encode payloads / just encode check)
+encode *args:
+    uv run python -m redteam.encode {{args}}
