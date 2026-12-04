@@ -20,6 +20,7 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 | Folder | What lives there |
 |---|---|
 | `cluster/` | How the VM and the K3s cluster are built (`cloud-init.yaml`, `k3s-config.yaml`) |
+| `infra/terraform/` | The cluster's namespaces and budgets as code (Terraform) |
 | `scripts/` | Small helper scripts (pre-flight checks and more) |
 
 ## Cluster
