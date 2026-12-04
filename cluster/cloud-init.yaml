@@ -1,0 +1,21 @@
+#cloud-config
+# Halcyon Reserve Bank: first boot of the sovereign sandbox VM halcyon-01.
+# The repo copy keeps a placeholder key; your host copy holds your real public key.
+hostname: halcyon-01
+timezone: Etc/UTC
+ssh_pwauth: false
+ssh_authorized_keys:
+  - ssh-ed25519 AAAAREPLACE_WITH_YOUR_PUBLIC_KEY halcyon
+package_update: true
+package_upgrade: false
+packages:
+  - git
+  - curl
+  - ca-certificates
+  - jq
+  - unzip
+  - netcat-openbsd
+  - dnsutils
+runcmd:
+  - mkdir -p /home/ubuntu/halcyon-ai
+  - chown ubuntu:ubuntu /home/ubuntu/halcyon-ai

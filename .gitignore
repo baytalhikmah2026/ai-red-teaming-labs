@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+
+# Cluster access and secrets never go into Git
+*.kubeconfig
+kubeconfig*
+.env
+*.pem
+*.key
+
+# Editors and OS
+.vscode/
+.DS_Store
