@@ -21,6 +21,7 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 |---|---|
 | `cluster/` | How the VM and the K3s cluster are built (`cloud-init.yaml`, `k3s-config.yaml`) |
 | `infra/terraform/` | The cluster's namespaces and budgets as code (Terraform) |
+| `platform/` | Shared platform services in the cluster (`ollama/`: the model server) |
 | `scripts/` | Small helper scripts (pre-flight checks and more) |
 
 ## Cluster
@@ -29,5 +30,7 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 |---|---|
 | `teller` | Teller's gateway (the API staff talk to) |
 | `models` | The AI models |
+
+Everyday commands live in the `justfile`: type `just` to list them.
 
 More folders and namespaces arrive as the bank's AI platform grows.
