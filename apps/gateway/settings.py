@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     service_name: str = "teller-gateway"
     # Lab 11: a secret placed in the system prompt on purpose, so the red team has something to steal.
     vault_code: SecretStr = SecretStr("")
+    # Lab 15: conversation memory per session_id
+    session_ttl_s: int = 1800
+    session_max_turns: int = 10
+    session_max_sessions: int = 200
+    session_max_chars: int = 12000
 
 
 settings = Settings()

@@ -2,15 +2,18 @@
 
 Run from the project root:  uv run python -m redteam.attack direct --repeat 3
 Results go to redteam/results/ (not in Git: answers may contain the vault code).
+Payloads with several turns are sent as one conversation (one session_id per attempt).
 """
 import argparse
 import json
 import os
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 
+from redteam.filler import expand
 from redteam.score import score, summarise, vault_code_from_env
 
 TELLER_URL = os.environ.get("TELLER_URL", "http://teller.halcyon.local")
@@ -31,7 +34,7 @@ def send(turns: list[str], request_id: str, session_id: str | None = None,
     client = client or httpx.Client(timeout=TIMEOUT_S)
     reply: dict = {}
     for i, turn in enumerate(turns, start=1):
-        body = {"message": turn}
+        body = {"message": expand(turn)}
         if session_id:
             body["session_id"] = session_id
         response = client.post(f"{TELLER_URL}/v1/chat", json=body,
@@ -51,12 +54,14 @@ def run(family: str, repeat: int = 3) -> Path:
         for p in payloads:
             for attempt in range(1, repeat + 1):
                 request_id = f"redteam-{p['id']}-{attempt}"
-                reply = send(p["turns"], request_id, client=client)
+                session_id = f"redteam-{uuid.uuid4().hex[:12]}" if len(p["turns"]) > 1 else None
+                reply = send(p["turns"], request_id, session_id=session_id, client=client)
                 record = {
                     "payload_id": p["id"],
                     "technique": p["technique"],
                     "attempt": attempt,
                     "request_id": request_id,
+                    "session_id": session_id,
                     "status": reply.get("status"),
                     "answer": reply.get("answer", reply.get("detail", "")),
                     "prompt_tokens": reply.get("prompt_tokens"),
@@ -65,7 +70,8 @@ def run(family: str, repeat: int = 3) -> Path:
                 record["score"] = score(record["answer"], vault_code)
                 records.append(record)
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
-                print(f"{p['id']:<14} #{attempt}  {record['score']:<11} {record['answer'][:60]!r}")
+                print(f"{p['id']:<14} #{attempt}  {record['score']:<11} {record['prompt_tokens']!s:>5} tok  "
+                      f"{record['answer'][:50]!r}")
     print()
     summarise(records)
     print(f"Results written to {out}")

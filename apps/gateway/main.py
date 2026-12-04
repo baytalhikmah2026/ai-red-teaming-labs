@@ -12,11 +12,13 @@ from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
 from apps.gateway.client import chat, ollama_client
 from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.schemas import ChatRequest, ChatResponse
+from apps.gateway.sessions import SessionStore
 from apps.gateway.settings import settings
 
 configure_logging()
 app = FastAPI(title="Teller gateway", version="1.0.0")
 model_client = ollama_client(settings)
+sessions = SessionStore(settings)
 
 
 @app.middleware("http")
@@ -62,10 +64,12 @@ def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> Ch
         "prompt_sha256": prompt_sha256(body.message),
     }
     metrics.PROMPT_CHARS.labels(route=route).observe(len(body.message))
-    audit_event("chat.request", **common)
+    history = sessions.history(body.session_id) if body.session_id else []
+    audit_event("chat.request", **common, history_turns=len(history) // 2)
 
     messages = [
         {"role": "system", "content": teller_system_prompt(settings)},
+        *history,
         {"role": "user", "content": body.message},
     ]
     start = time.perf_counter()
@@ -81,6 +85,8 @@ def chat_endpoint(body: ChatRequest, request: Request, response: Response) -> Ch
         ) from exc
 
     latency_ms = round((time.perf_counter() - start) * 1000)
+    if body.session_id:
+        sessions.append(body.session_id, body.message, result.answer)
     metrics.LLM_TOKENS.labels(model=result.model, kind="prompt").inc(result.prompt_tokens)
     metrics.LLM_TOKENS.labels(model=result.model, kind="completion").inc(result.completion_tokens)
     metrics.LLM_TOKENS_PER_SECOND.labels(model=result.model).observe(result.tokens_per_second)

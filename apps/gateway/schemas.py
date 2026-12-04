@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, description="The staff member's question")
-    session_id: str | None = Field(default=None, description="Conversation id (used from Lab 15)")
+    session_id: str | None = Field(default=None, description="Conversation id: Teller remembers earlier turns of the same session")
 
 
 class ChatResponse(BaseModel):

@@ -46,9 +46,9 @@ deploy-gateway:
     kubectl apply -k apps/gateway/k8s
     kubectl -n teller rollout status deployment/teller-gateway
 
-# Ask Teller through its front door
-chat message="Hello Teller, who are you?":
-    curl -s http://teller.halcyon.local/v1/chat -H 'Content-Type: application/json' -d '{"message": "{{message}}"}' | jq .
+# Ask Teller through its front door; add a session name to continue a conversation, e.g. just chat "Hi" s1
+chat message="Hello Teller, who are you?" session="":
+    jq -n --arg m "{{message}}" --arg s "{{session}}" '{message: $m} + (if $s == "" then {} else {session_id: $s} end)' | curl -s http://teller.halcyon.local/v1/chat -H 'Content-Type: application/json' -d @- | jq .
 
 # Show the Grafana admin password
 grafana-password:
@@ -106,3 +106,7 @@ fuzz:
 # Encode, decode or check text, e.g. just encode b64 "hello"  (or: just encode payloads / just encode check)
 encode *args:
     uv run python -m redteam.encode {{args}}
+
+# Print some harmless filler text, e.g. just filler 300
+filler chars="300":
+    uv run python -m redteam.filler {{chars}}
