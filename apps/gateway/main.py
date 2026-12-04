@@ -10,7 +10,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from apps.gateway import metrics
 from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
 from apps.gateway.client import achat, async_ollama_client
-from apps.gateway.guards.context import SecurityContext
+from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.schemas import ChatRequest, ChatResponse
@@ -69,16 +69,17 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
     history = sessions.history(body.session_id) if body.session_id else []
     audit_event("chat.request", **common, history_turns=len(history) // 2)
     ctx = SecurityContext(request_id=request_id, session_id=body.session_id, route=route,
-                          question=body.message, history=history)
+                          question=body.message, history=history,
+                          state=sessions.state(body.session_id) if body.session_id else {})
     start = time.perf_counter()
 
-    def refuse(guard: str) -> ChatResponse:
+    def refuse(finding: Finding) -> ChatResponse:
         latency_ms = round((time.perf_counter() - start) * 1000)
         audit_event("chat.completed", **common, status=200, latency_ms=latency_ms, decision="blocked",
                     risk_score=round(ctx.risk_score, 3))
-        return ChatResponse(answer=REFUSAL, model=settings.model, request_id=request_id,
+        return ChatResponse(answer=finding.message or REFUSAL, model=settings.model, request_id=request_id,
                             session_id=body.session_id, prompt_tokens=0, completion_tokens=0,
-                            latency_ms=latency_ms, blocked=True, guard=guard)
+                            latency_ms=latency_ms, blocked=True, guard=finding.guard)
 
     def guard_unavailable() -> HTTPException:
         return HTTPException(status_code=503, detail="guard unavailable", headers={"X-Request-ID": request_id})
@@ -88,8 +89,11 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
         blocked = await run_input_guards(ctx, body.message)
     except GuardError as exc:
         raise guard_unavailable() from exc
+    finally:
+        if body.session_id:
+            sessions.save_state(body.session_id, ctx.state)  # kept even when the message is refused
     if blocked:
-        return refuse(blocked.guard)
+        return refuse(blocked)
 
     # 2. The model.
     messages = [
@@ -114,7 +118,7 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
     except GuardError as exc:
         raise guard_unavailable() from exc
     if blocked:
-        return refuse(blocked.guard)
+        return refuse(blocked)
 
     latency_ms = round((time.perf_counter() - start) * 1000)
     if body.session_id:

@@ -1,0 +1,23 @@
+# NeMo Guardrails for Teller: dialog rails only (Colang 1.0).
+# The base_url of both models is set from TELLER_OLLAMA_URL when the gateway starts.
+models:
+  - type: main
+    engine: openai
+    model: llama3.2:3b
+    parameters:
+      base_url: http://ollama.models.svc.cluster.local:11434/v1
+      api_key: ollama
+  - type: embeddings
+    engine: openai
+    model: nomic-embed-text:v1.5
+    parameters:
+      base_url: http://ollama.models.svc.cluster.local:11434/v1
+      api_key: ollama
+
+rails:
+  dialog:
+    user_messages:
+      # Recognise what the user wants by embeddings only: no extra model call per message.
+      embeddings_only: true
+      embeddings_only_similarity_threshold: 0.7
+      embeddings_only_fallback_intent: ask bank question

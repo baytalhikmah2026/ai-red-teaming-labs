@@ -29,6 +29,8 @@ spec:
                 secretKeyRef:
                   name: teller-vault
                   key: vault-code
+            - name: HF_HUB_OFFLINE  # NeMo uses Ollama's embeddings; nothing is downloaded from Hugging Face
+              value: "1"
           volumeMounts:
             - name: guards
               mountPath: /etc/teller/guards
@@ -36,15 +38,21 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
+              memory: 192Mi
             limits:
               cpu: 500m
-              memory: 256Mi
+              memory: 512Mi
           securityContext:
             runAsNonRoot: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+          startupProbe:  # loading NeMo Guardrails takes a little while
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 3
+            failureThreshold: 40
           readinessProbe:
             httpGet:
               path: /healthz

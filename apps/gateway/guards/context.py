@@ -15,6 +15,7 @@ class Finding:
     decision: Decision
     reason: str = ""
     score: float = 0.0  # how much this finding adds to the request's risk score
+    message: str = ""   # a guard's own refusal text for the user (optional)
 
 
 @dataclass
@@ -25,6 +26,7 @@ class SecurityContext:
     route: str = "/v1/chat"
     question: str = field(default="", repr=False)  # kept in memory for the guards, never logged
     history: list[dict] = field(default_factory=list, repr=False)
+    state: dict = field(default_factory=dict)  # conversation state kept by the session (Lab 25)
     risk_score: float = 0.0
     findings: list[Finding] = field(default_factory=list)
 

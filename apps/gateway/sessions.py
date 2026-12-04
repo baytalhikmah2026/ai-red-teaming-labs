@@ -14,6 +14,7 @@ from apps.gateway.settings import Settings, settings
 @dataclass
 class Session:
     turns: list[dict] = field(default_factory=list)  # user and assistant messages, oldest first
+    state: dict = field(default_factory=dict)  # small values the guards keep across turns (Lab 25)
     last_used: float = field(default_factory=time.monotonic)
 
 
@@ -35,6 +36,21 @@ class SessionStore:
                 del self._sessions[session_id]
                 return []
             return list(session.turns)
+
+    def state(self, session_id: str) -> dict:
+        """A copy of the session's guard state (empty for a new session)."""
+        with self._lock:
+            session = self._sessions.get(session_id)
+            return dict(session.state) if session else {}
+
+    def save_state(self, session_id: str, state: dict) -> None:
+        with self._lock:
+            session = self._sessions.pop(session_id, None) or Session()
+            session.state = dict(state)
+            session.last_used = time.monotonic()
+            self._sessions[session_id] = session
+            while len(self._sessions) > self.cfg.session_max_sessions:
+                self._sessions.popitem(last=False)
 
     def append(self, session_id: str, user: str, assistant: str) -> None:
         """Remember one question and its answer, then trim the session to its limits."""
