@@ -19,6 +19,8 @@ kubeconfig*
 # Red-team results can contain the vault code
 redteam/results/
 redteam/reports/*.jsonl
+# Machine translations differ per learner and model
+redteam/payloads/translated.jsonl
 
 # Editors and OS
 .vscode/

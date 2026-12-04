@@ -110,3 +110,7 @@ encode *args:
 # Print some harmless filler text, e.g. just filler 300
 filler chars="300":
     uv run python -m redteam.filler {{chars}}
+
+# Let the local model translate an attack into other languages, e.g. just translate it pt yo (needs ollama-forward)
+translate +codes:
+    TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.translate {{codes}}
