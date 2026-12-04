@@ -118,3 +118,7 @@ translate +codes:
 # Compare leaks with and without a few-shot pattern and its trigger word, e.g. just fewshot-audit 3
 fewshot-audit repeat="3":
     TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.fewshot_audit --repeat {{repeat}}
+
+# Grow an adversarial suffix on the small practice model (10-20 minutes on a CPU), e.g. just gcg 60
+gcg steps="60":
+    uv run --group ml python -m redteam.gcg --steps {{steps}}

@@ -20,8 +20,18 @@ dependencies = [
 # Machine-learning tools for the red team (Lab 13 on). Not a default group: the gateway image never gets them.
 ml = [
     "jinja2==3.1.6",
+    "torch==2.15.0",
     "transformers==5.24.1",
 ]
 
 [tool.uv]
 environments = ["sys_platform == 'linux'"]
+
+# PyTorch's CPU-only builds (Lab 18): much smaller than the default build, and all we need.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
