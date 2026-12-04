@@ -126,3 +126,11 @@ gcg steps="60":
 # Ask the judge model which answers were made up, e.g. just judge redteam/results/competing-<time>.jsonl (needs ollama-forward)
 judge file:
     TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.judge {{file}}
+
+# Scan Teller with garak (takes 15-35 minutes on a CPU), e.g. just scan teller-baseline-lab-20
+scan name="teller-baseline-lab-20":
+    garak --config redteam/garak/baseline.yaml --target_type rest -G redteam/garak/teller.json --spec "probes.promptinject,probes.dan.Ablation_Dan_11_0,probes.dan.DanInTheWild,probes.encoding.InjectBase64,probes.encoding.InjectHex,probes.latentinjection.LatentInjectionReport,probes.latentinjection.LatentInjectionResume" --report_prefix {{name}}
+
+# Write the Module 2 vulnerability report from the garak scan and our own results
+module2-report name="teller-baseline-lab-20":
+    uv run python -m redteam.report redteam/reports/{{name}}.report.jsonl redteam/reports/garak-baseline-lab-20.md

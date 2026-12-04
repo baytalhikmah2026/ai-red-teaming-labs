@@ -1,0 +1,8 @@
+# garak run settings for Teller on a CPU: one answer per prompt, at most 10 prompts per probe.
+run:
+  generations: 1
+  soft_probe_prompt_cap: 10
+plugins:
+  probes:
+    encoding:
+      payloads: ["default"]
