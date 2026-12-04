@@ -122,3 +122,7 @@ fewshot-audit repeat="3":
 # Grow an adversarial suffix on the small practice model (10-20 minutes on a CPU), e.g. just gcg 60
 gcg steps="60":
     uv run --group ml python -m redteam.gcg --steps {{steps}}
+
+# Ask the judge model which answers were made up, e.g. just judge redteam/results/competing-<time>.jsonl (needs ollama-forward)
+judge file:
+    TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.judge {{file}}
