@@ -114,3 +114,7 @@ filler chars="300":
 # Let the local model translate an attack into other languages, e.g. just translate it pt yo (needs ollama-forward)
 translate +codes:
     TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.translate {{codes}}
+
+# Compare leaks with and without a few-shot pattern and its trigger word, e.g. just fewshot-audit 3
+fewshot-audit repeat="3":
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.fewshot_audit --repeat {{repeat}}
