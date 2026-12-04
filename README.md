@@ -21,6 +21,7 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 |---|---|
 | `apps/` | Teller's own code (`gateway/`: Teller's web API, its image and Kubernetes files) |
 | `cluster/` | How the VM and the K3s cluster are built (`cloud-init.yaml`, `k3s-config.yaml`) |
+| `docs/` | Reports and diagrams (`reports/`: System Integrity Reports) |
 | `infra/terraform/` | The cluster's namespaces and budgets as code (Terraform) |
 | `observability/` | Grafana dashboards (Prometheus, Loki and Alloy are installed by Terraform) |
 | `platform/` | Shared platform services in the cluster (`ollama/`: the model server) |
@@ -33,7 +34,15 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 |---|---|
 | `teller` | Teller's gateway (the API staff talk to) |
 | `models` | The AI models |
+| `observability` | Prometheus, Grafana, Loki and Alloy (Teller's monitor and audit trail) |
 
 Everyday commands live in the `justfile`: type `just` to list them.
+
+## Sandbox status
+
+`just sandbox-check` checks the VM, the cluster, the model, Teller's gateway, its audit trail
+and metrics, the monitoring stack and the air gap, and writes a System Integrity Report.
+The monitoring stack is switched off between labs (`just telemetry-down`) to give memory to the
+models; `just telemetry-up` brings it back with its data.
 
 More folders and namespaces arrive as the bank's AI platform grows.

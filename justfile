@@ -73,3 +73,7 @@ airgap-check:
 # Open the pull window, download a model, close the window, e.g. just pull-model llama3.2:1b
 pull-model model:
     kubectl apply -k policies/models/pull-window && (kubectl -n models exec deploy/ollama -- ollama pull {{model}} && status=0 || status=$?; kubectl delete -k policies/models/pull-window; exit $status)
+
+# Check the whole sandbox end to end and write a System Integrity Report
+sandbox-check report="docs/reports/system-integrity.md":
+    bash scripts/sandbox-check.sh {{report}}
