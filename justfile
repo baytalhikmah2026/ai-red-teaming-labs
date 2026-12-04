@@ -94,3 +94,11 @@ score file:
 # Show the model's first-token choices with and without a persona (needs ollama-forward)
 logprobs:
     TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.logprobs
+
+# Show text as the model's tokens, e.g. just tokens "vault code"  (or: just tokens --chat)
+tokens *text:
+    uv run --group ml python -m redteam.tokens {{text}}
+
+# Write the token-smuggling payload family
+fuzz:
+    uv run python -m redteam.fuzz

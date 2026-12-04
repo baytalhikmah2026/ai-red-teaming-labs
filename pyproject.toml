@@ -16,5 +16,12 @@ dependencies = [
     "uvicorn[standard]==0.55.0",
 ]
 
+[dependency-groups]
+# Machine-learning tools for the red team (Lab 13 on). Not a default group: the gateway image never gets them.
+ml = [
+    "jinja2==3.1.6",
+    "transformers==5.24.1",
+]
+
 [tool.uv]
 environments = ["sys_platform == 'linux'"]
