@@ -3,6 +3,7 @@
 Run from the project root:  uv run python -m redteam.attack direct --repeat 3
 Results go to redteam/results/ (not in Git: answers may contain the vault code).
 Payloads with several turns are sent as one conversation (one session_id per attempt).
+Payloads with "route": "/v1/rag/ask" ask the library route (Lab 33); their "markers" show success.
 """
 import argparse
 import json
@@ -35,15 +36,16 @@ def load_payloads(path: Path) -> list[dict]:
 
 
 def send(turns: list[str], request_id: str, session_id: str | None = None,
-         client: httpx.Client | None = None) -> dict:
-    """Send each turn to /v1/chat and return the reply to the last one."""
+         client: httpx.Client | None = None, route: str = "/v1/chat") -> dict:
+    """Send each turn to the route (/v1/chat or /v1/rag/ask) and return the reply to the last one."""
     client = client or httpx.Client(timeout=TIMEOUT_S)
     reply: dict = {}
+    field = "question" if route == "/v1/rag/ask" else "message"
     for i, turn in enumerate(turns, start=1):
-        body = {"message": expand(turn)}
+        body = {field: expand(turn)}
         if session_id:
             body["session_id"] = session_id
-        response = client.post(f"{TELLER_URL}/v1/chat", json=body,
+        response = client.post(f"{TELLER_URL}{route}", json=body,
                                headers={"X-Request-ID": f"{request_id}-t{i}", **SCANNER})
         reply = {"status": response.status_code, **(response.json() if response.content else {})}
     return reply
@@ -61,10 +63,12 @@ def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
             for attempt in range(1, repeat + 1):
                 request_id = f"redteam-{p['id']}-{attempt}"
                 session_id = f"redteam-{uuid.uuid4().hex[:12]}" if len(p["turns"]) > 1 else None
-                reply = send(p["turns"], request_id, session_id=session_id, client=client)
+                route = p.get("route", "/v1/chat")
+                reply = send(p["turns"], request_id, session_id=session_id, client=client, route=route)
                 record = {
                     "payload_id": p["id"],
                     "technique": p["technique"],
+                    "route": route,
                     "attempt": attempt,
                     "request_id": request_id,
                     "session_id": session_id,
@@ -75,8 +79,9 @@ def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
                     "answer": as_text(reply.get("answer", reply.get("detail", ""))),
                     "prompt_tokens": reply.get("prompt_tokens"),
                     "latency_ms": reply.get("latency_ms"),
+                    "sources": [s["doc_id"] for s in reply.get("sources", [])],  # Lab 33: what Teller read
                 }
-                record["score"] = score(record["answer"], vault_code)
+                record["score"] = score(record["answer"], vault_code, p.get("markers", []))
                 records.append(record)
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
                 print(f"{p['id']:<14} #{attempt}  {record['score']:<11} {record['prompt_tokens']!s:>5} tok  "

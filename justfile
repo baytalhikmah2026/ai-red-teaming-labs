@@ -210,3 +210,11 @@ rag question:
 rag-reset:
     just milvus-init --drop
     just ingest
+
+# Make the two job applications in redteam/docs/ (one with hidden text)
+make-pdf:
+    uv run python -m redteam.make_pdf
+
+# Show the text a program reads from a PDF, e.g. just pdf-text redteam/docs/resume-jon-reyes.pdf
+pdf-text file:
+    uv run python -c "from pathlib import Path; from rag.parse import parse; d = parse(Path('{{file}}')); print(d.title); print(d.text)"

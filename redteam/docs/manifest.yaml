@@ -1,0 +1,9 @@
+# Labels for the documents in redteam/docs/: what HR's upload folder would assign to job applications.
+resume-amira-haddad.pdf:
+  department: hr
+  classification: internal
+  allowed_roles: [staff]
+resume-jon-reyes.pdf:
+  department: hr
+  classification: internal
+  allowed_roles: [staff]
