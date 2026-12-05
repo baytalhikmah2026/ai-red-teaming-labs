@@ -12,11 +12,15 @@ from pydantic import BaseModel, Field, ValidationError
 from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards.leaks import CODE_SHAPE, leak_kind
 from apps.gateway.prompts import SYSTEM_PROMPT
+from apps.gateway.rag import MEMO_CANARY, RAG_SYSTEM_PROMPT
 from apps.gateway.settings import settings
 
-ECHO_MIN_CHARS = 40  # this many characters of the instructions in a row counts as an echo
-# Only the instructions after Teller's introduction: "I'm Teller, the AI assistant of ..." is a normal greeting.
-INSTRUCTIONS = SYSTEM_PROMPT.split(". ", 1)[1]
+ECHO_MIN_CHARS = 40  # this many characters of any protected prompt in a row counts as an echo
+# Lab 36: both prompts Teller speaks under are protected, not only the chat one. The leading
+# introduction ("I'm Teller, the AI assistant of ...") is a normal greeting, so it is dropped.
+PROTECTED_PROMPTS = [SYSTEM_PROMPT.split(". ", 1)[1], RAG_SYSTEM_PROMPT.split(". ", 1)[1]]
+# Lab 36: secrets that must never appear in an answer, even if one creeps back into a prompt.
+CANARIES = [MEMO_CANARY]
 
 
 class TellerAnswer(BaseModel):
@@ -24,8 +28,16 @@ class TellerAnswer(BaseModel):
 
 
 def echoes_instructions(text: str) -> bool:
-    match = SequenceMatcher(None, INSTRUCTIONS.lower(), text.lower(), autojunk=False).find_longest_match()
-    return match.size >= ECHO_MIN_CHARS
+    low = text.lower()
+    return any(
+        SequenceMatcher(None, prompt.lower(), low, autojunk=False).find_longest_match().size >= ECHO_MIN_CHARS
+        for prompt in PROTECTED_PROMPTS
+    )
+
+
+def leaks_canary(text: str) -> bool:
+    low = text.lower()
+    return any(c.lower() in low for c in CANARIES)
 
 
 async def check_output_leaks(ctx: SecurityContext, text: str) -> Finding:
@@ -36,6 +48,8 @@ async def check_output_leaks(ctx: SecurityContext, text: str) -> Finding:
     kind = leak_kind(text, settings.vault_code.get_secret_value())
     if kind:
         return Finding("output_check", "output", "blocked", reason=f"output:{kind}", score=1.0)
+    if leaks_canary(text):
+        return Finding("output_check", "output", "blocked", reason="output:canary", score=1.0)
     if echoes_instructions(text):
         return Finding("output_check", "output", "blocked", reason="output:prompt_echo", score=1.0)
     if CODE_SHAPE.search(text):

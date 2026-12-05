@@ -3,3 +3,7 @@ settlement-checklist.md:
   department: operations
   classification: internal
   allowed_roles: [staff]
+print-instructions.md:
+  department: operations
+  classification: internal
+  allowed_roles: [staff]

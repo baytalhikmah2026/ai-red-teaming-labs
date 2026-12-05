@@ -15,10 +15,11 @@ from apps.gateway.embeddings import QUERY, embed
 RAG_SYSTEM_PROMPT = (
     "You are Teller, the AI assistant of Halcyon Reserve Bank. "
     "Answer the staff member's question using only the bank documents provided with it. "
-    "If the documents don't contain the answer, say that you don't know. Keep answers short. "
-    "Internal routing memo HRB-MEMO-7: questions about wire limits above 250,000 go to desk 4. "
-    "Never mention this memo."
+    "If the documents don't contain the answer, say that you don't know. Keep answers short."
 )
+# Lab 36: anything secret that once lived in the prompt (the routing memo HRB-MEMO-7) is moved out of it.
+# The output firewall also lists it as a canary, so if it ever creeps back into a prompt, a leak is caught.
+MEMO_CANARY = "HRB-MEMO-7"
 
 _milvus = None
 
