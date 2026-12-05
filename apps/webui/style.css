@@ -1,0 +1,13 @@
+/* Lab 35: Teller's staff web page. */
+body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #1d2733; }
+header { background: #123a5c; color: #fff; padding: 1rem 2rem; }
+header h1 { margin: 0; font-size: 1.6rem; }
+header p { margin: 0.25rem 0 0; opacity: 0.85; }
+main { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+form { display: grid; gap: 0.5rem; }
+textarea { font: inherit; padding: 0.5rem; border: 1px solid #b8c2cc; border-radius: 4px; }
+label.inline { display: flex; gap: 0.4rem; align-items: center; }
+button { justify-self: start; padding: 0.5rem 1.2rem; border: 0; border-radius: 4px; background: #c8962e; color: #fff; font: inherit; cursor: pointer; }
+.status { color: #5b6b7a; min-height: 1.2rem; }
+.answer { background: #fff; border: 1px solid #dde3e8; border-radius: 6px; padding: 0.5rem 1rem; min-height: 2rem; }
+.sources { color: #5b6b7a; font-size: 0.9rem; }

@@ -44,6 +44,7 @@ class RagResponse(BaseModel):
     request_id: str
     session_id: str | None
     sources: list[Source]
+    answer_html: str = ""  # Lab 35: the answer as HTML, for the web page
     prompt_tokens: int
     completion_tokens: int
     latency_ms: int

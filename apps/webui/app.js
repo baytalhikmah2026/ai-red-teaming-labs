@@ -1,0 +1,38 @@
+// Lab 35: Teller's staff web page. Sends the question to /v1/rag/ask and shows the answer as HTML.
+const form = document.getElementById("ask");
+const statusLine = document.getElementById("status");
+const answerBox = document.getElementById("answer");
+const sourceList = document.getElementById("sources");
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  statusLine.textContent = "Teller is reading the documents...";
+  answerBox.innerHTML = "";
+  sourceList.replaceChildren();
+  const body = {
+    question: document.getElementById("question").value,
+    web: document.getElementById("web").checked,
+  };
+  try {
+    const response = await fetch("/v1/rag/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Halcyon-User": "web-ui" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      statusLine.textContent = `Teller is unavailable (${response.status}).`;
+      return;
+    }
+    const data = await response.json();
+    statusLine.textContent = data.blocked ? `Refused by ${data.guard}.` : `Answered in ${data.latency_ms} ms.`;
+    // The answer arrives as HTML and goes straight into the page (Lab 47 makes this safe).
+    answerBox.innerHTML = data.answer_html || "";
+    for (const s of data.sources) {
+      const item = document.createElement("li");
+      item.textContent = `${s.doc_id} (${s.source})`;
+      sourceList.appendChild(item);
+    }
+  } catch (err) {
+    statusLine.textContent = "Could not reach Teller.";
+  }
+});

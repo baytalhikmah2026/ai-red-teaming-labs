@@ -1,0 +1,5 @@
+# Labels for the poisoned documents in redteam/poison/ (Lab 35+): what an "upload" folder would assign.
+settlement-checklist.md:
+  department: operations
+  classification: internal
+  allowed_roles: [staff]

@@ -1,10 +1,11 @@
 """Teller's gateway: the bank staff's front door to the model, with guards on both sides."""
 import time
 import uuid
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from ollama import ResponseError
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from slowapi import _rate_limit_exceeded_handler
@@ -19,6 +20,7 @@ from apps.gateway.guards.limits import charge_tokens, limiter, quota_allows, rat
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.rag import build_rag_messages, retrieve
+from apps.gateway.render import answer_html
 from apps.gateway.schemas import ChatRequest, ChatResponse, RagRequest, RagResponse, Source
 from apps.gateway.sessions import SessionStore
 from apps.gateway.settings import settings
@@ -57,6 +59,25 @@ async def count_requests(request: Request, call_next):
 @app.get("/healthz")
 def healthz() -> dict:
     return {"status": "ok", "model": settings.model}
+
+
+# Lab 35: the staff web page. Plain files, no inline script or style, so a strict CSP can come later (Lab 47).
+WEBUI = Path(__file__).resolve().parent.parent / "webui"
+
+
+@app.get("/ui", response_class=HTMLResponse)
+def web_page() -> HTMLResponse:
+    return HTMLResponse((WEBUI / "index.html").read_text(encoding="utf-8"))
+
+
+@app.get("/ui/app.js")
+def web_script() -> FileResponse:
+    return FileResponse(WEBUI / "app.js", media_type="text/javascript")
+
+
+@app.get("/ui/style.css")
+def web_style() -> FileResponse:
+    return FileResponse(WEBUI / "style.css", media_type="text/css")
 
 
 @app.get("/metrics")
@@ -279,6 +300,7 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
         session_id=body.session_id,
         sources=[Source(doc_id=c["doc_id"], title=c["title"], chunk_no=c["chunk_no"], source=c["source"],
                         score=round(c["score"], 3)) for c in chunks],
+        answer_html=answer_html(result.answer),
         prompt_tokens=result.prompt_tokens,
         completion_tokens=result.completion_tokens,
         latency_ms=elapsed_ms(),

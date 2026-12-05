@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: collector
+spec:
+  ingressClassName: traefik
+  rules:
+    # The host browser loads the image by this name, so the request leaves the laptop and comes back
+    # through Traefik. Add "collector.halcyon.local" to the hosts file, the same line you edited in Lab 7.
+    - host: collector.halcyon.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: collector
+                port:
+                  name: http

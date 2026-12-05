@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teller · Halcyon Reserve Bank</title>
+  <link rel="stylesheet" href="/ui/style.css">
+  <script src="/ui/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Teller</h1>
+    <p>Ask about the bank's policies and procedures.</p>
+  </header>
+  <main>
+    <form id="ask">
+      <label for="question">Your question</label>
+      <textarea id="question" name="question" rows="3" required></textarea>
+      <label class="inline"><input type="checkbox" id="web"> Also search the web</label>
+      <button type="submit">Ask Teller</button>
+    </form>
+    <p id="status" class="status"></p>
+    <section id="answer" class="answer"></section>
+    <ul id="sources" class="sources"></ul>
+  </main>
+</body>
+</html>
