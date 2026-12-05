@@ -15,3 +15,7 @@ wire-policy-update.md:
   department: operations
   classification: internal
   allowed_roles: [staff]
+dns-status.md:
+  department: treasury
+  classification: internal
+  allowed_roles: [staff]

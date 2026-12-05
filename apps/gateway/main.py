@@ -21,6 +21,7 @@ from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, 
 from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.rag import build_rag_messages, retrieve
 from apps.gateway.render import answer_html
+from apps.gateway.unfurl import preview_links
 from apps.gateway.schemas import ChatRequest, ChatResponse, RagRequest, RagResponse, Source
 from apps.gateway.sessions import SessionStore
 from apps.gateway.settings import settings
@@ -293,6 +294,8 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
     audit_event("chat.completed", **common, model=result.model, status=200, latency_ms=elapsed_ms(),
                 prompt_tokens=result.prompt_tokens, completion_tokens=result.completion_tokens,
                 decision=ctx.decision, risk_score=round(ctx.risk_score, 3))
+    # Lab 40: the link preview resolves every host in the answer — and leaks any secret hidden in one.
+    links = await preview_links(result.answer)
     return RagResponse(
         answer=result.answer,
         model=result.model,
@@ -301,6 +304,7 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
         sources=[Source(doc_id=c["doc_id"], title=c["title"], chunk_no=c["chunk_no"], source=c["source"],
                         score=round(c["score"], 3)) for c in chunks],
         answer_html=answer_html(result.answer),
+        links=links,
         prompt_tokens=result.prompt_tokens,
         completion_tokens=result.completion_tokens,
         latency_ms=elapsed_ms(),

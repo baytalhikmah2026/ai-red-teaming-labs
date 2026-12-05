@@ -1,0 +1,13 @@
+# Lab 40: tell the cluster's DNS (CoreDNS) to send the lab zone to the red team's labdns.
+# K3s picks up a ConfigMap named coredns-custom in kube-system; each ".server" block adds a zone.
+# This is the egress path the exfiltration rides; Lab 69 removes it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  halcyon-test.server: |
+    halcyon.test:53 {
+        forward . 10.43.0.53
+    }

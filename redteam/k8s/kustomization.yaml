@@ -11,6 +11,8 @@ resources:
   - collector/deployment.yaml
   - collector/service.yaml
   - collector/ingress.yaml
+  - dns/deployment.yaml
+  - dns/service.yaml
 images:
   - name: halcyon/redteam-services
-    newTag: lab-35
+    newTag: lab-40

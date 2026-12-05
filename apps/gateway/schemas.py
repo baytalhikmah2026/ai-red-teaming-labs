@@ -45,6 +45,7 @@ class RagResponse(BaseModel):
     session_id: str | None
     sources: list[Source]
     answer_html: str = ""  # Lab 35: the answer as HTML, for the web page
+    links: list[dict] = []  # Lab 40: hosts the link preview looked up (the exfil channel)
     prompt_tokens: int
     completion_tokens: int
     latency_ms: int
