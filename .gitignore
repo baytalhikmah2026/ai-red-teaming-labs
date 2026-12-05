@@ -25,3 +25,6 @@ redteam/payloads/translated.jsonl
 # Editors and OS
 .vscode/
 .DS_Store
+
+# Lab 31: Milvus data never belongs in Git (it lives in ~/halcyon-data/milvus)
+platform/milvus/volumes/

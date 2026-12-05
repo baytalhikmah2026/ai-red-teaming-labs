@@ -1,0 +1,10 @@
+# Lab 31: a stable name inside K3s for Milvus, which runs in Docker on the same VM.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: teller
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+resources:
+  - service.yaml
+  - endpointslice.yaml

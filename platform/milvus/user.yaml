@@ -1,0 +1,4 @@
+# Halcyon's own Milvus settings. Milvus reads its defaults (milvus.yaml) first, then this file,
+# and a key set here wins. Module 5 adds sign-in (Lab 41) and encryption in transit (Lab 48) here.
+log:
+  level: warn

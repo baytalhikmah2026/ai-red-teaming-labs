@@ -162,3 +162,34 @@ attack-all repeat="1":
 # Write the Module 3 milestone report (before and after the guardrails)
 milestone:
     TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.milestone
+
+# Start Milvus (Docker Compose in the VM) and wait until it is healthy
+milvus-up:
+    mkdir -p ~/halcyon-data/milvus
+    cd platform/milvus && docker compose up -d --wait
+
+# Stop Milvus (its data stays in ~/halcyon-data/milvus)
+milvus-down:
+    cd platform/milvus && docker compose down
+
+# Show Milvus's containers, its health and its memory use
+milvus-status:
+    cd platform/milvus && docker compose ps
+    curl -s http://127.0.0.1:9091/healthz; echo
+    docker stats --no-stream milvus-standalone milvus-etcd milvus-minio
+
+# Give Milvus a name inside K3s (Service milvus in teller)
+milvus-link:
+    kubectl apply -k platform/milvus/k8s
+
+# Check from a throw-away Pod that Teller's floor can reach Milvus
+milvus-pod-check:
+    kubectl -n teller run milvus-check --rm -i --restart=Never --image=busybox:1.37 -- nc -zv -w 5 milvus 19530
+
+# Create Teller's collection in Milvus and describe it (add --drop to start again, empty)
+milvus-init *args="":
+    TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -m rag.collection {{args}}
+
+# Turn three sentences into vectors, store them in a throw-away collection and search it (needs ollama-forward)
+milvus-hello:
+    TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.hello

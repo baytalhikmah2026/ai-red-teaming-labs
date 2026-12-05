@@ -1,0 +1,16 @@
+# Where the Service "milvus" really is: the VM's address on the K3s Pod network (cni0),
+# where Docker publishes Milvus (platform/milvus/docker-compose.yml).
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: milvus-docker
+  labels:
+    kubernetes.io/service-name: milvus
+    endpointslice.kubernetes.io/managed-by: halcyon-ai
+addressType: IPv4
+ports:
+  - name: grpc
+    port: 19530
+    protocol: TCP
+endpoints:
+  - addresses: ["10.42.0.1"]

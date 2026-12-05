@@ -24,8 +24,9 @@ Everything runs inside one virtual machine on your own computer: `halcyon-01`.
 | `docs/` | Reports and diagrams (`reports/`: System Integrity Reports) |
 | `infra/terraform/` | The cluster's namespaces and budgets as code (Terraform) |
 | `observability/` | Grafana dashboards (Prometheus, Loki and Alloy are installed by Terraform) |
-| `platform/` | Shared platform services in the cluster (`ollama/`: the model server) |
+| `platform/` | Shared platform services (`ollama/`: the model server; `milvus/`: Teller's library, a vector database run by Docker Compose) |
 | `policies/` | Network rules per namespace (`models/`: the air gap) |
+| `rag/` | Filling Teller's library: the collection, reading and chunking documents |
 | `redteam/` | The red team's toolkit: attack runner, payloads, results (not in Git) |
 | `scripts/` | Small helper scripts (pre-flight checks and more) |
 

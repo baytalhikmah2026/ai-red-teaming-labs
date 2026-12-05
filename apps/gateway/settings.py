@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     rate_service: str = "120/minute"
     tokens_per_hour_standard: int = 20000
     tokens_per_hour_service: int = 400000
+    # Lab 31: Teller's library (Milvus). From the VM shell the recipes use http://127.0.0.1:19530.
+    milvus_uri: str = "http://milvus.teller.svc.cluster.local:19530"
+    milvus_token: SecretStr = SecretStr("")  # Module 5 turns sign-in on
+    milvus_collection: str = "halcyon_docs"
 
 
 settings = Settings()
