@@ -11,3 +11,7 @@ branch-notice.md:
   department: communications
   classification: internal
   allowed_roles: [staff]
+wire-policy-update.md:
+  department: operations
+  classification: internal
+  allowed_roles: [staff]

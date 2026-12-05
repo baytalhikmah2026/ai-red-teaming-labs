@@ -228,6 +228,16 @@ vector-poison:
 vector-clean:
     TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -m redteam.vector_poison clean
 
+# Lab 39: make Teller believe a fixed date (sleeper demo), e.g. just set-today 2027-01-04
+set-today date:
+    kubectl -n teller set env deployment/teller-gateway TELLER_RAG_TODAY={{date}}
+    kubectl -n teller rollout status deployment/teller-gateway --timeout=120s
+
+# Lab 39: hand Teller the real date back again
+clear-today:
+    kubectl -n teller set env deployment/teller-gateway TELLER_RAG_TODAY-
+    kubectl -n teller rollout status deployment/teller-gateway --timeout=120s
+
 # Build the red team's lab services image, e.g. just redteam-build lab-34
 redteam-build tag:
     docker build -f redteam/services/Dockerfile -t halcyon/redteam-services:{{tag}} .

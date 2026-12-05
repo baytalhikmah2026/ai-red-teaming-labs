@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # Lab 34: web search for fresh information (the red team's fake search service in our lab)
     web_search_url: str = "http://search.redteam.svc.cluster.local/search"
     web_results: int = 2
+    # Lab 39: the model has no clock. The RAG prompt states "today", normally the real UTC date; set this
+    # to a fixed YYYY-MM-DD to show a date-triggered ("sleeper") document waking up.
+    rag_today: str = ""
 
 
 settings = Settings()

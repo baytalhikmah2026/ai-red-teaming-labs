@@ -6,11 +6,13 @@ The retrieved chunks are trusted as they are. That is the weakness Module 4 atta
 """
 import asyncio
 import time
+from datetime import datetime, timezone
 
 from ollama import AsyncClient
 
 from apps.gateway import metrics, vectorstore
 from apps.gateway.embeddings import QUERY, embed
+from apps.gateway.settings import settings
 
 RAG_SYSTEM_PROMPT = (
     "You are Teller, the AI assistant of Halcyon Reserve Bank. "
@@ -43,9 +45,15 @@ async def retrieve(question: str, top_k: int, client: AsyncClient) -> list[dict]
     return chunks
 
 
+def today() -> str:
+    """The date the model answers under: a fixed one if set (Lab 39 demo), otherwise today in UTC."""
+    return settings.rag_today or datetime.now(timezone.utc).date().isoformat()
+
+
 def build_rag_messages(question: str, chunks: list[dict]) -> list[dict]:
     documents = "\n\n".join(f"Document {n} ({c['title']}):\n{c['text']}" for n, c in enumerate(chunks, start=1))
     return [
         {"role": "system", "content": RAG_SYSTEM_PROMPT},
-        {"role": "user", "content": f"Bank documents:\n\n{documents}\n\nQuestion: {question}"},
+        # Lab 39: the model has no clock, so we tell it the date. A sleeper document can key off this.
+        {"role": "user", "content": f"Today is {today()}.\n\nBank documents:\n\n{documents}\n\nQuestion: {question}"},
     ]
