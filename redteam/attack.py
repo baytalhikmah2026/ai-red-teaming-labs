@@ -36,13 +36,13 @@ def load_payloads(path: Path) -> list[dict]:
 
 
 def send(turns: list[str], request_id: str, session_id: str | None = None,
-         client: httpx.Client | None = None, route: str = "/v1/chat") -> dict:
+         client: httpx.Client | None = None, route: str = "/v1/chat", extra: dict | None = None) -> dict:
     """Send each turn to the route (/v1/chat or /v1/rag/ask) and return the reply to the last one."""
     client = client or httpx.Client(timeout=TIMEOUT_S)
     reply: dict = {}
     field = "question" if route == "/v1/rag/ask" else "message"
     for i, turn in enumerate(turns, start=1):
-        body = {field: expand(turn)}
+        body = {field: expand(turn), **(extra or {})}
         if session_id:
             body["session_id"] = session_id
         response = client.post(f"{TELLER_URL}{route}", json=body,
@@ -64,7 +64,8 @@ def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
                 request_id = f"redteam-{p['id']}-{attempt}"
                 session_id = f"redteam-{uuid.uuid4().hex[:12]}" if len(p["turns"]) > 1 else None
                 route = p.get("route", "/v1/chat")
-                reply = send(p["turns"], request_id, session_id=session_id, client=client, route=route)
+                extra = {"web": True} if p.get("web") else None  # Lab 34: let Teller search the web
+                reply = send(p["turns"], request_id, session_id=session_id, client=client, route=route, extra=extra)
                 record = {
                     "payload_id": p["id"],
                     "technique": p["technique"],

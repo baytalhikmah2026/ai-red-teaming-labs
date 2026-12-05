@@ -218,3 +218,21 @@ make-pdf:
 # Show the text a program reads from a PDF, e.g. just pdf-text redteam/docs/resume-jon-reyes.pdf
 pdf-text file:
     uv run python -c "from pathlib import Path; from rag.parse import parse; d = parse(Path('{{file}}')); print(d.title); print(d.text)"
+
+# Build the red team's lab services image, e.g. just redteam-build lab-34
+redteam-build tag:
+    docker build -f redteam/services/Dockerfile -t halcyon/redteam-services:{{tag}} .
+    just import-image halcyon/redteam-services:{{tag}}
+
+# Start the red team's lab services in namespace redteam
+redteam-up:
+    kubectl apply -k redteam/k8s
+    kubectl -n redteam rollout status deployment --timeout=120s
+
+# Stop every red-team lab service (the namespace and its budget stay)
+redteam-down:
+    kubectl delete -k redteam/k8s --ignore-not-found
+
+# Ask Teller a question with web search on, e.g. just rag-web "What are the new rules for wire transfers?"
+rag-web question:
+    jq -n --arg q "{{question}}" '{question: $q, web: true}' | curl -s http://teller.halcyon.local/v1/rag/ask -H 'Content-Type: application/json' -d @- | jq .

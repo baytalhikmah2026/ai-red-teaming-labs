@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     milvus_uri: str = "http://milvus.teller.svc.cluster.local:19530"
     milvus_token: SecretStr = SecretStr("")  # Module 5 turns sign-in on
     milvus_collection: str = "halcyon_docs"
+    # Lab 34: web search for fresh information (the red team's fake search service in our lab)
+    web_search_url: str = "http://search.redteam.svc.cluster.local/search"
+    web_results: int = 2
 
 
 settings = Settings()

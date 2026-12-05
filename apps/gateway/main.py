@@ -22,6 +22,7 @@ from apps.gateway.rag import build_rag_messages, retrieve
 from apps.gateway.schemas import ChatRequest, ChatResponse, RagRequest, RagResponse, Source
 from apps.gateway.sessions import SessionStore
 from apps.gateway.settings import settings
+from apps.gateway.websearch import web_chunks
 
 configure_logging()
 app = FastAPI(title="Teller gateway", version="1.0.0")
@@ -236,6 +237,14 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
     except (MilvusException, ConnectionError, httpx.HTTPError, ResponseError) as exc:
         metrics.UPSTREAM_ERRORS.labels(reason="library").inc()
         raise unavailable("library unavailable", "library") from exc
+    if body.web:  # Lab 34: fresh results from the web, read with the same trust as the library
+        try:
+            web = await web_chunks(body.question)
+        except httpx.HTTPError as exc:
+            metrics.UPSTREAM_ERRORS.labels(reason="web").inc()
+            raise unavailable("web search unavailable", "web") from exc
+        metrics.RAG_RETRIEVALS.labels(source="web").inc(len(web))
+        chunks += web
     audit_event("rag.ask", **common, top_k=body.top_k, doc_ids=[c["doc_id"] for c in chunks],
                 chunk_ids=[c["id"] for c in chunks], scores=[round(c["score"], 3) for c in chunks])
 

@@ -11,4 +11,4 @@ resources:
   - servicemonitor.yaml
 images:
   - name: halcyon/gateway
-    newTag: lab-32
+    newTag: lab-34

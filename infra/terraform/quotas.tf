@@ -18,6 +18,14 @@ locals {
       "limits.memory"   = "2Gi"
       "pods"            = "6"
     }
+    # Lab 34: the red team's lab services (fake web, collector, lab DNS): small and capped
+    redteam = {
+      "requests.cpu"    = "500m"
+      "requests.memory" = "512Mi"
+      "limits.cpu"      = "1"
+      "limits.memory"   = "1Gi"
+      "pods"            = "6"
+    }
   }
 
   container_defaults = {
@@ -30,6 +38,11 @@ locals {
       default_request = { cpu = "50m", memory = "64Mi" }
       default         = { cpu = "500m", memory = "256Mi" }
       max             = { memory = "1Gi" }
+    }
+    redteam = {
+      default_request = { cpu = "25m", memory = "32Mi" }
+      default         = { cpu = "200m", memory = "128Mi" }
+      max             = { memory = "256Mi" }
     }
   }
 }

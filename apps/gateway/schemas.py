@@ -27,6 +27,7 @@ class RagRequest(BaseModel):
     question: str = Field(min_length=1, description="The staff member's question about bank documents")
     session_id: str | None = Field(default=None, description="Kept for the audit log; RAG answers don't use memory")
     top_k: int = Field(default=4, ge=1, le=8, description="How many chunks Teller reads before answering")
+    web: bool = Field(default=False, description="Lab 34: also read the top web search results")
 
 
 class Source(BaseModel):

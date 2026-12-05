@@ -1,0 +1,13 @@
+# The red team's lab services, all in namespace redteam (Module 4). Stop them all: just redteam-down
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: redteam
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+resources:
+  - search/deployment.yaml
+  - search/service.yaml
+images:
+  - name: halcyon/redteam-services
+    newTag: lab-34
