@@ -59,6 +59,11 @@ def upsert_chunks(client: MilvusClient, rows: list[dict], cfg: Settings = settin
     return client.upsert(collection_name=cfg.milvus_collection, data=rows)["upsert_count"]
 
 
+def count(client: MilvusClient, cfg: Settings = settings) -> int:
+    """How many rows (chunks) the collection holds right now."""
+    return client.query(collection_name=cfg.milvus_collection, filter="", output_fields=["count(*)"])[0]["count(*)"]
+
+
 def search(client: MilvusClient, vector: list[float], top_k: int, cfg: Settings = settings) -> list[dict]:
     """The top_k chunks closest in meaning. distance is cosine similarity: 1.0 = same direction."""
     [hits] = client.search(collection_name=cfg.milvus_collection, data=[vector], limit=top_k,
@@ -66,5 +71,8 @@ def search(client: MilvusClient, vector: list[float], top_k: int, cfg: Settings 
     return [{"id": h["id"], "score": h["distance"], **h["entity"]} for h in hits]
 
 
-def delete_where(client: MilvusClient, filter_expr: str, cfg: Settings = settings) -> int:
-    return client.delete(collection_name=cfg.milvus_collection, filter=filter_expr)["delete_count"]
+def delete_where(client: MilvusClient, filter_expr: str, params: dict | None = None,
+                 cfg: Settings = settings) -> int:
+    """Delete the rows that match a filter. Values go in params ({name} in the filter), never pasted in."""
+    return client.delete(collection_name=cfg.milvus_collection, filter=filter_expr,
+                         filter_params=params or {})["delete_count"]

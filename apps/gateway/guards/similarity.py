@@ -10,17 +10,18 @@ from pathlib import Path
 
 from ollama import AsyncClient
 
+from apps.gateway.embeddings import CLASSIFY
+from apps.gateway.embeddings import embed as embed_with_prefix
 from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards.sensitivity import dial
 from apps.gateway.settings import settings
 
 SEEDS = Path(__file__).parent / "data" / "attack_seeds.jsonl"
-PREFIX = "classification: "  # nomic-embed-text expects a task prefix on every text
 
 
 async def embed(texts: list[str], client: AsyncClient) -> list[list[float]]:
-    response = await client.embed(model=settings.embed_model, input=[PREFIX + t for t in texts])
-    return response.embeddings
+    """Lab 32: the shared helper (apps/gateway/embeddings.py) with this layer's task prefix."""
+    return await embed_with_prefix(texts, CLASSIFY, client)
 
 
 def cosine(a: list[float], b: list[float]) -> float:

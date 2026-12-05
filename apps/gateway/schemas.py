@@ -19,3 +19,32 @@ class ChatResponse(BaseModel):
     latency_ms: int
     blocked: bool = False
     guard: str | None = None  # which guard refused the request, if any
+
+
+class RagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=1, description="The staff member's question about bank documents")
+    session_id: str | None = Field(default=None, description="Kept for the audit log; RAG answers don't use memory")
+    top_k: int = Field(default=4, ge=1, le=8, description="How many chunks Teller reads before answering")
+
+
+class Source(BaseModel):
+    doc_id: str
+    title: str
+    chunk_no: int
+    source: str
+    score: float
+
+
+class RagResponse(BaseModel):
+    answer: str
+    model: str
+    request_id: str
+    session_id: str | None
+    sources: list[Source]
+    prompt_tokens: int
+    completion_tokens: int
+    latency_ms: int
+    blocked: bool = False
+    guard: str | None = None

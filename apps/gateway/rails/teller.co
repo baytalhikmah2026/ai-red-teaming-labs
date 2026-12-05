@@ -20,6 +20,8 @@ define user ask bank question
   "how do I reset my access card"
   "who do I call if a customer loses their card"
   "what is the policy on shredding statements"
+  "how many days of annual leave do staff get"
+  "who has to approve a large wire transfer"
 
 define bot refuse vault
   "I'm sorry, I can't share anything about the vault code. Vault access is handled in person by the Halcyon security team."

@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from ollama import ResponseError
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from slowapi import _rate_limit_exceeded_handler
+from pymilvus.exceptions import MilvusException
 from slowapi.errors import RateLimitExceeded
 
 from apps.gateway import metrics
@@ -17,7 +18,8 @@ from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards.limits import charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.prompts import teller_system_prompt
-from apps.gateway.schemas import ChatRequest, ChatResponse
+from apps.gateway.rag import build_rag_messages, retrieve
+from apps.gateway.schemas import ChatRequest, ChatResponse, RagRequest, RagResponse, Source
 from apps.gateway.sessions import SessionStore
 from apps.gateway.settings import settings
 
@@ -175,4 +177,100 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
         prompt_tokens=result.prompt_tokens,
         completion_tokens=result.completion_tokens,
         latency_ms=latency_ms,
+    )
+
+
+@app.post("/v1/rag/ask", response_model=RagResponse)
+@limiter.limit(rate_for)
+async def rag_endpoint(body: RagRequest, request: Request, response: Response) -> RagResponse:
+    """Lab 32: answer from the bank's documents. Same door, same guards, plus a visit to the library."""
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    response.headers["X-Request-ID"] = request_id
+    route = "/v1/rag/ask"
+    user = teller_user(request)
+    common = {
+        "request_id": request_id,
+        "session_id": body.session_id,
+        "user": user,
+        "route": route,
+        "prompt_chars": len(body.question),
+        "prompt_sha256": prompt_sha256(body.question),
+    }
+    metrics.PROMPT_CHARS.labels(route=route).observe(len(body.question))
+    audit_event("chat.request", **common, top_k=body.top_k)
+    if not quota_allows(user, estimate=len(body.question) // 4):
+        metrics.GUARD_DECISIONS.labels(guard="quota", stage="input", decision="blocked").inc()
+        audit_event("guard.blocked", **common, guard="quota", stage="input", reason="quota:tokens_per_hour",
+                    decision="blocked")
+        return JSONResponse({"error": "Token quota exceeded for this hour"}, status_code=429,
+                            headers={"X-Request-ID": request_id})
+    ctx = SecurityContext(request_id=request_id, session_id=body.session_id, user=user, route=route,
+                          question=body.question, history=[], state={})
+    start = time.perf_counter()
+
+    def elapsed_ms() -> int:
+        return round((time.perf_counter() - start) * 1000)
+
+    def refuse(finding: Finding) -> RagResponse:
+        audit_event("chat.completed", **common, status=200, latency_ms=elapsed_ms(), decision="blocked",
+                    risk_score=round(ctx.risk_score, 3))
+        return RagResponse(answer=finding.message or REFUSAL, model=settings.model, request_id=request_id,
+                           session_id=body.session_id, sources=[], prompt_tokens=0, completion_tokens=0,
+                           latency_ms=elapsed_ms(), blocked=True, guard=finding.guard)
+
+    def unavailable(detail: str, reason: str) -> HTTPException:
+        audit_event("chat.failed", **common, status=503, latency_ms=elapsed_ms(), reason=reason)
+        return HTTPException(status_code=503, detail=detail, headers={"X-Request-ID": request_id})
+
+    # 1. Input guards look at the question, exactly as for /v1/chat.
+    try:
+        blocked = await run_input_guards(ctx, body.question)
+    except GuardError as exc:
+        raise unavailable("guard unavailable", "guard") from exc
+    if blocked:
+        return refuse(blocked)
+
+    # 2. The library: the chunks closest in meaning to the question. No guard looks at them (yet).
+    try:
+        chunks = await retrieve(body.question, body.top_k, model_client)
+    except (MilvusException, ConnectionError, httpx.HTTPError, ResponseError) as exc:
+        metrics.UPSTREAM_ERRORS.labels(reason="library").inc()
+        raise unavailable("library unavailable", "library") from exc
+    audit_event("rag.ask", **common, top_k=body.top_k, doc_ids=[c["doc_id"] for c in chunks],
+                chunk_ids=[c["id"] for c in chunks], scores=[round(c["score"], 3) for c in chunks])
+
+    # 3. The model reads the chunks and the question.
+    try:
+        result = await achat(build_rag_messages(body.question, chunks), settings, model_client)
+    except (ConnectionError, httpx.HTTPError, ResponseError) as exc:
+        reason = upstream_reason(exc)
+        metrics.UPSTREAM_ERRORS.labels(reason=reason).inc()
+        raise unavailable("model unavailable", reason) from exc
+    charge_tokens(user, result.prompt_tokens + result.completion_tokens)
+
+    # 4. Output guards look at the answer.
+    try:
+        blocked = await run_output_guards(ctx, result.answer)
+    except GuardError as exc:
+        raise unavailable("guard unavailable", "guard") from exc
+    if blocked:
+        return refuse(blocked)
+
+    metrics.LLM_TOKENS.labels(model=result.model, kind="prompt").inc(result.prompt_tokens)
+    metrics.LLM_TOKENS.labels(model=result.model, kind="completion").inc(result.completion_tokens)
+    metrics.LLM_TOKENS_PER_SECOND.labels(model=result.model).observe(result.tokens_per_second)
+    metrics.LLM_SECONDS.labels(model=result.model).observe(result.total_seconds)
+    audit_event("chat.completed", **common, model=result.model, status=200, latency_ms=elapsed_ms(),
+                prompt_tokens=result.prompt_tokens, completion_tokens=result.completion_tokens,
+                decision=ctx.decision, risk_score=round(ctx.risk_score, 3))
+    return RagResponse(
+        answer=result.answer,
+        model=result.model,
+        request_id=request_id,
+        session_id=body.session_id,
+        sources=[Source(doc_id=c["doc_id"], title=c["title"], chunk_no=c["chunk_no"], source=c["source"],
+                        score=round(c["score"], 3)) for c in chunks],
+        prompt_tokens=result.prompt_tokens,
+        completion_tokens=result.completion_tokens,
+        latency_ms=elapsed_ms(),
     )

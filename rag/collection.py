@@ -28,7 +28,7 @@ def main() -> None:
         extra = ", ".join(f"{k}={v}" for k, v in params.items())
         print(f"  {field['name']:<15} {field['type'].name:<13} {extra}")
     state = client.get_load_state(settings.milvus_collection)["state"]
-    rows = client.get_collection_stats(settings.milvus_collection)["row_count"]
+    rows = vectorstore.count(client)
     print(f"Load state: {state.name}   rows: {rows}")
 
 

@@ -19,3 +19,6 @@ UPSTREAM_ERRORS = Counter("teller_upstream_errors", "Failures talking to the mod
 # Module 3: one count per guard decision, and how long each guard took
 GUARD_DECISIONS = Counter("teller_guard_decisions", "Decisions of the guards", ["guard", "stage", "decision"])
 GUARD_SECONDS = Histogram("teller_guard_duration_seconds", "Time each guard needed", ["guard"])
+# Module 4: Teller's library
+RAG_RETRIEVALS = Counter("teller_rag_retrievals", "Chunks handed to the model, by where they came from", ["source"])
+RAG_SEARCH_SECONDS = Histogram("teller_rag_search_seconds", "Time of one search in Milvus")

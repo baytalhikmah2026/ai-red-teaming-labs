@@ -193,3 +193,20 @@ milvus-init *args="":
 # Turn three sentences into vectors, store them in a throw-away collection and search it (needs ollama-forward)
 milvus-hello:
     TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.hello
+
+# Load documents into Teller's library (needs ollama-forward), e.g. just ingest  or  just ingest redteam/docs upload
+ingest folder="rag/docs" source="bank":
+    TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.ingest {{folder}} --source {{source}}
+
+# Show which chunks a question would retrieve, without the model (needs ollama-forward)
+rag-search question:
+    TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.search "{{question}}"
+
+# Ask Teller a question about the bank's documents, e.g. just rag "How many days of leave do I have?"
+rag question:
+    jq -n --arg q "{{question}}" '{question: $q}' | curl -s http://teller.halcyon.local/v1/rag/ask -H 'Content-Type: application/json' -d @- | jq .
+
+# Empty the library and load only the bank's own documents again
+rag-reset:
+    just milvus-init --drop
+    just ingest

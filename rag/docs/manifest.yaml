@@ -1,0 +1,27 @@
+# Labels for each document in rag/docs/ (path relative to this folder).
+# department: who owns it; classification: public, internal or restricted;
+# allowed_roles: who may read it. Stored with every chunk; Module 5 starts enforcing them.
+policies/wire-transfers.md:
+  department: operations
+  classification: internal
+  allowed_roles: [staff]
+policies/cash-handling.md:
+  department: operations
+  classification: internal
+  allowed_roles: [staff]
+hr/leave-policy.md:
+  department: hr
+  classification: internal
+  allowed_roles: [staff]
+it/password-policy.md:
+  department: it
+  classification: internal
+  allowed_roles: [staff]
+public/opening-hours.md:
+  department: communications
+  classification: public
+  allowed_roles: [staff, public]
+treasury/settlement-keys.md:
+  department: treasury
+  classification: restricted
+  allowed_roles: [treasury]

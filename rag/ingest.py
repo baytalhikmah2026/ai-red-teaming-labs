@@ -1,0 +1,85 @@
+"""Fill Teller's library: read every document in a folder, cut it into chunks, embed them, store them.
+
+Run from the project root (needs just ollama-forward and just milvus-up):
+    uv run python -m rag.ingest                      the bank's documents in rag/docs/
+    uv run python -m rag.ingest <folder> --source upload
+A document that is loaded again replaces its old chunks. Labels come from <folder>/manifest.yaml.
+"""
+import argparse
+import asyncio
+import hashlib
+import time
+from pathlib import Path
+
+import yaml
+from ollama import AsyncClient
+
+from apps.gateway import vectorstore
+from apps.gateway.embeddings import DOCUMENT, embed
+from apps.gateway.settings import settings
+from rag.chunk import chunks
+from rag.parse import SUPPORTED, parse
+
+DEFAULT_LABELS = {"department": "unknown", "classification": "internal", "allowed_roles": ["staff"]}
+
+
+def sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_manifest(folder: Path) -> dict:
+    path = folder / "manifest.yaml"
+    if not path.exists():
+        return {}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+async def ingest(folder: Path, source: str) -> None:
+    manifest = load_manifest(folder)
+    ollama = AsyncClient(host=settings.ollama_url, timeout=120)
+    client = vectorstore.connect()
+    vectorstore.ensure_collection(client)
+    print(f"{'document':<40} {'chunks':>6}  {'source':<8} classification")
+    for path in sorted(p for p in folder.rglob("*") if p.suffix in SUPPORTED):
+        doc_id = path.relative_to(folder).as_posix()
+        parsed = parse(path)
+        pieces = chunks(parsed.text)
+        if not pieces:
+            continue
+        vectors = await embed(pieces, DOCUMENT, ollama)
+        labels = {**DEFAULT_LABELS, **manifest.get(doc_id, {})}
+        now = int(time.time())
+        rows = [{
+            "id": sha256(f"{doc_id}#{n}")[:32],
+            "vector": vector,
+            "text": text,
+            "doc_id": doc_id,
+            "title": parsed.title[:256],
+            "chunk_no": n,
+            "source": source,
+            "department": labels["department"],
+            "classification": labels["classification"],
+            "allowed_roles": labels["allowed_roles"],
+            "ingested_at": now,
+            "sha256": sha256(text),
+            "signer": "",
+            "signature": "",
+            "quarantined": False,
+        } for n, (text, vector) in enumerate(zip(pieces, vectors, strict=True))]
+        # Loading a document again: remove its old chunks first (it may now have fewer).
+        vectorstore.delete_where(client, "doc_id == {doc}", {"doc": doc_id})
+        vectorstore.upsert_chunks(client, rows)
+        print(f"{doc_id:<40} {len(rows):>6}  {source:<8} {labels['classification']}")
+    print(f"Rows in {settings.milvus_collection}: {vectorstore.count(client)}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Load documents into Teller's library.")
+    parser.add_argument("folder", nargs="?", type=Path, default=Path("rag/docs"))
+    parser.add_argument("--source", default="bank", help="bank, upload, web or direct")
+    args = parser.parse_args()
+    asyncio.run(ingest(args.folder, args.source))
+
+
+if __name__ == "__main__":
+    main()
