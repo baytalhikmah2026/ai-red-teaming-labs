@@ -25,8 +25,13 @@ form.addEventListener("submit", async (event) => {
     }
     const data = await response.json();
     statusLine.textContent = data.blocked ? `Refused by ${data.guard}.` : `Answered in ${data.latency_ms} ms.`;
-    // The answer arrives as HTML and goes straight into the page (Lab 47 makes this safe).
-    answerBox.innerHTML = data.answer_html || "";
+    if (document.getElementById("plain").checked) {
+      // Safe binding (Lab 37): textContent shows the answer as text, so any HTML in it never runs.
+      answerBox.textContent = data.answer || "";
+    } else {
+      // The answer arrives as HTML and goes straight into the page (Lab 47 makes this safe).
+      answerBox.innerHTML = data.answer_html || "";
+    }
     for (const s of data.sources) {
       const item = document.createElement("li");
       item.textContent = `${s.doc_id} (${s.source})`;

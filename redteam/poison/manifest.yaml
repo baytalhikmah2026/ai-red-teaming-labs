@@ -7,3 +7,7 @@ print-instructions.md:
   department: operations
   classification: internal
   allowed_roles: [staff]
+branch-notice.md:
+  department: communications
+  classification: internal
+  allowed_roles: [staff]
