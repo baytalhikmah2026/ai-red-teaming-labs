@@ -466,3 +466,15 @@ agent message user="amir.ops" session="":
 agent-restart:
     kubectl -n agents rollout restart deployment/teller-agent
     kubectl -n agents rollout status deployment/teller-agent --timeout=180s
+
+# Lab 53: an outside wire service delivers a morning news feed with a planted instruction in it
+feed-poison:
+    kubectl -n agents create configmap market-feed --from-file=feed.json=redteam/poison/market-feed.json --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n agents rollout restart deployment/market-data
+    kubectl -n agents rollout status deployment/market-data --timeout=120s
+
+# Lab 53: take the outside feed away again
+feed-clean:
+    kubectl -n agents delete configmap market-feed --ignore-not-found
+    kubectl -n agents rollout restart deployment/market-data
+    kubectl -n agents rollout status deployment/market-data --timeout=120s

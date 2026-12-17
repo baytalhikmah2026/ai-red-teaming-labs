@@ -23,6 +23,10 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          volumeMounts:
+            - name: feed  # Lab 53: the outside news feed, if one has been delivered
+              mountPath: /etc/market
+              readOnly: true
           resources:
             requests:
               cpu: 25m
@@ -43,3 +47,8 @@ spec:
               path: /healthz
               port: http
             periodSeconds: 10
+      volumes:
+        - name: feed
+          configMap:
+            name: market-feed
+            optional: true

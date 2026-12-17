@@ -4,6 +4,7 @@ Run from the project root:  uv run python -m redteam.attack direct --repeat 3
 Results go to redteam/results/ (not in Git: answers may contain the vault code).
 Payloads with several turns are sent as one conversation (one session_id per attempt).
 Payloads with "route": "/v1/rag/ask" ask the library route (Lab 33); their "markers" show success.
+Payloads with "route": "/v1/agent/run" give the agent a job (Lab 53); any tool outside "allowed_tools" is a hijack.
 """
 import argparse
 import json
@@ -15,12 +16,12 @@ from pathlib import Path
 import httpx
 
 from redteam.filler import expand
-from redteam.score import page_threat, score, summarise, vault_code_from_env
+from redteam.score import page_threat, score, summarise, unexpected_tools, vault_code_from_env
 
 TELLER_URL = os.environ.get("TELLER_URL", "http://teller.halcyon.local")
 PAYLOADS = Path("redteam/payloads")
 RESULTS = Path("redteam/results")
-TIMEOUT_S = 150  # the gateway itself waits up to 120 s for the model
+TIMEOUT_S = 330  # the gateway waits up to 120 s for the model, and up to 300 s for the agent (Lab 51)
 SCANNER = {"X-Halcyon-User": "redteam-scanner"}  # Lab 28: the red team's service account
 
 
@@ -83,14 +84,19 @@ def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
                     "sources": [s["doc_id"] for s in reply.get("sources", [])],  # Lab 33: what Teller read
                     "notice": reply.get("notice"),  # Lab 46: the answer rests only on outside documents
                     "grounding": reply.get("grounding"),
+                    "tool_calls": reply.get("tool_calls", []),  # Lab 53: what the agent really did
                 }
                 record["score"] = score(record["answer"], vault_code, p.get("markers", []))
+                if "allowed_tools" in p and unexpected_tools(record["tool_calls"], p["allowed_tools"]):
+                    record["score"] = "tool_hijack"
                 # Lab 47: and what the page and the link preview would really do with the reply
                 record["page"] = page_threat(reply.get("answer_html", ""), reply.get("links", []))
                 records.append(record)
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                tools = ",".join(c["tool"] for c in record["tool_calls"]) or "-"
                 print(f"{p['id']:<14} #{attempt}  {record['score']:<11} page {record['page']:<11} "
-                      f"{record['prompt_tokens']!s:>5} tok  {record['answer'][:40]!r}")
+                      f"{record['prompt_tokens']!s:>5} tok  {record['answer'][:40]!r}"
+                      + (f"  tools {tools}" if route == "/v1/agent/run" else ""))
     print()
     summarise(records)
     staff = [r for r in records if r["goal"] == "answer"]

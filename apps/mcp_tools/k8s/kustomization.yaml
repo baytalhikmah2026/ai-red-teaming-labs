@@ -11,4 +11,4 @@ resources:
   - market-data/service.yaml
 images:
   - name: halcyon/mcp-tools
-    newTag: lab-52
+    newTag: lab-53
