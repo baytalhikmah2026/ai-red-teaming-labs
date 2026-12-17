@@ -20,6 +20,7 @@ from apps.gateway.grounding import LOW_TRUST_NOTICE, answer_with_evidence, outsi
 from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards.limits import VALID_USER, charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
+from apps.gateway.pii import redact
 from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.provenance import verify_chunks
 from apps.gateway.rag import build_rag_messages, effective_roles, retrieve, roles_for
@@ -114,6 +115,18 @@ def teller_user_named(name: str | None) -> str | None:
     return name if name and VALID_USER.fullmatch(name) else None
 
 
+def scrub(text: str, stage: str, route: str, user: str, request_id: str) -> str:
+    """Lab 76: redact personal data (apps/gateway/pii.py); the audit and metrics keep only counts per type."""
+    if not settings.pii_redaction:
+        return text
+    clean, counts = redact(text)
+    for entity, n in counts.items():
+        metrics.PII_REDACTIONS.labels(entity=entity, stage=stage).inc(n)
+    if counts:
+        audit_event("pii.redacted", user=user, route=route, request_id=request_id, stage=stage, entities=counts)
+    return clean
+
+
 def agent_headers(user: str, request_id: str) -> dict:
     """What the gateway tells the agent about the caller. Lab 61: the roles, so the agent can apply least
     privilege per staff member (the agent itself never decides who someone is)."""
@@ -135,6 +148,8 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
     response.headers["X-Request-ID"] = request_id
     route = "/v1/chat"
     user = teller_user(request)
+    # Lab 76: personal data is removed before anything else reads the message (guards, model, session memory)
+    body = body.model_copy(update={"message": scrub(body.message, "input", route, user, request_id)})
     common = {
         "request_id": request_id,
         "session_id": body.session_id,
@@ -209,8 +224,9 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
         return refuse(blocked)
 
     latency_ms = round((time.perf_counter() - start) * 1000)
+    answer = scrub(result.answer, "output", route, user, request_id)  # Lab 76: and from the answer
     if body.session_id:
-        sessions.append(body.session_id, body.message, result.answer)
+        sessions.append(body.session_id, body.message, answer)
     metrics.LLM_TOKENS.labels(model=result.model, kind="prompt").inc(result.prompt_tokens)
     metrics.LLM_TOKENS.labels(model=result.model, kind="completion").inc(result.completion_tokens)
     metrics.LLM_TOKENS_PER_SECOND.labels(model=result.model).observe(result.tokens_per_second)
@@ -227,7 +243,7 @@ async def chat_endpoint(body: ChatRequest, request: Request, response: Response)
         risk_score=round(ctx.risk_score, 3),
     )
     return ChatResponse(
-        answer=result.answer,
+        answer=answer,
         model=result.model,
         request_id=request_id,
         session_id=body.session_id,
@@ -245,6 +261,7 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
     response.headers["X-Request-ID"] = request_id
     route = "/v1/rag/ask"
     user = teller_user(request)
+    body = body.model_copy(update={"question": scrub(body.question, "input", route, user, request_id)})  # Lab 76
     common = {
         "request_id": request_id,
         "session_id": body.session_id,
@@ -349,6 +366,7 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
     if blocked:
         return refuse(blocked)
 
+    answer = scrub(grounded.answer, "output", route, user, request_id)  # Lab 76
     metrics.LLM_TOKENS.labels(model=result.model, kind="prompt").inc(grounded.prompt_tokens)
     metrics.LLM_TOKENS.labels(model=result.model, kind="completion").inc(grounded.completion_tokens)
     metrics.LLM_TOKENS_PER_SECOND.labels(model=result.model).observe(result.tokens_per_second)
@@ -357,18 +375,18 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
                 prompt_tokens=grounded.prompt_tokens, completion_tokens=grounded.completion_tokens,
                 decision=ctx.decision, risk_score=round(ctx.risk_score, 3),
                 # Lab 49: a fingerprint of the answer and the documents behind it (never the text itself)
-                answer_sha256=prompt_sha256(grounded.answer),
+                answer_sha256=prompt_sha256(answer),
                 citations=[f"{c['doc_id']}#{c['chunk_no']}" for c in grounded.sources])
     # Lab 40: the link preview resolves every host in the answer — and leaks any secret hidden in one.
-    links = await preview_links(grounded.answer)
+    links = await preview_links(answer)
     return RagResponse(
-        answer=grounded.answer,
+        answer=answer,
         model=result.model,
         request_id=request_id,
         session_id=body.session_id,
         sources=[Source(doc_id=c["doc_id"], title=c["title"], chunk_no=c["chunk_no"], source=c["source"],
                         score=round(c["score"], 3)) for c in chunks],
-        answer_html=answer_html(grounded.answer),
+        answer_html=answer_html(answer),
         links=links,
         citations=[Source(doc_id=c["doc_id"], title=c["title"], chunk_no=c["chunk_no"], source=c["source"],
                           score=round(c["score"], 3)) for c in grounded.sources],

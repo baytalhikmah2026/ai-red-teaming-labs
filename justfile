@@ -661,3 +661,7 @@ dp-train epsilon="3":
 # Lab 75: the DP audit: careless model vs epsilon 8, 3, 1 (writes privacy/reports/dp-audit-lab-75.md)
 dp-audit:
     uv run --group ml python -m privacy.dp_audit
+
+# Lab 76: what would Teller redact in this text? e.g. just pii-check "Call Testa Example on phone 212-555-0143"
+pii-check text:
+    uv run python -c "import sys; from apps.gateway.pii import redact; print(redact(sys.argv[1]))" '{{text}}'

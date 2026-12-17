@@ -84,6 +84,11 @@ class Settings(BaseSettings):
         # Lab 73: a credit analyst, who scores customers with the risk model
         "omar.credit": ["staff", "credit"],
     }
+    # Lab 76: personal data redacted from what staff type and from Teller's answers (Presidio)
+    pii_redaction: bool = True
+    pii_entities: list[str] = ["PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "CREDIT_CARD", "IBAN_CODE", "IP_ADDRESS",
+                               "HALCYON_CANARY", "HALCYON_PROJECT"]
+    pii_min_score: float = 0.5
     # Lab 73: the customer risk model (ConfigMap teller-risk-model, made by `just risk-model-apply`), and the role a
     # staff member needs to score customers with it
     risk_model_path: str = "/etc/teller/risk/risk.npz"

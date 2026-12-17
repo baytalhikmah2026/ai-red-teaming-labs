@@ -1,0 +1,5 @@
+# Lab 76: labels for privacy/docs/: an operations complaint log (made-up customer, fake contact details)
+complaint-c00042.md:
+  department: operations
+  classification: internal
+  allowed_roles: [staff]

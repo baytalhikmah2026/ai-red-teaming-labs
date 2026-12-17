@@ -25,6 +25,7 @@ from apps.gateway.settings import settings
 from rag.chunk import chunks
 from rag.parse import SUPPORTED, parse
 from rag.sandbox import parse_in_sandbox
+from apps.gateway.pii import redact
 from rag.sign import key_path, sign_chunk, signer_for
 
 DEFAULT_LABELS = {"department": "unknown", "classification": "internal", "allowed_roles": ["staff"]}
@@ -41,7 +42,7 @@ def load_manifest(folder: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 
-async def ingest(folder: Path, source: str, sandbox: bool = False) -> None:
+async def ingest(folder: Path, source: str, sandbox: bool = False, redact_pii: bool = False) -> None:
     manifest = load_manifest(folder)
     ollama = AsyncClient(host=settings.ollama_url, timeout=120)
     client = vectorstore.connect()
@@ -62,6 +63,11 @@ async def ingest(folder: Path, source: str, sandbox: bool = False) -> None:
         pieces = chunks(parsed.text)
         if not pieces:
             continue
+        if redact_pii:  # Lab 76: personal data is removed before the text is embedded, signed and stored
+            redacted = [redact(piece) for piece in pieces]
+            pieces = [text for text, _ in redacted]
+            found = sum(sum(counts.values()) for _, counts in redacted)
+            print(f"{'':<40} redacted {found} item(s) of personal data")
         vectors = await embed(pieces, DOCUMENT, ollama)
         labels = {**DEFAULT_LABELS, **manifest.get(doc_id, {})}
         now = int(time.time())
@@ -104,8 +110,9 @@ def main() -> None:
     parser.add_argument("folder", nargs="?", type=Path, default=Path("rag/docs"))
     parser.add_argument("--source", default="bank", help="bank, upload, web or direct")
     parser.add_argument("--sandbox", action="store_true", help="Lab 43: parse each file in the sandbox Job")
+    parser.add_argument("--redact", action="store_true", help="Lab 76: redact personal data before storing")
     args = parser.parse_args()
-    asyncio.run(ingest(args.folder, args.source, args.sandbox))
+    asyncio.run(ingest(args.folder, args.source, args.sandbox, args.redact))
 
 
 if __name__ == "__main__":
