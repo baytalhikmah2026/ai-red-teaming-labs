@@ -596,3 +596,19 @@ reach-map:
     kubectl -n sandbox exec -i deploy/shell -- python - < redteam/reach_map.py
     @echo "== from Teller's agent (agents)"
     kubectl -n agents exec -i deploy/teller-agent -- python - < redteam/reach_map.py
+
+# Lab 70: replay every Module 6 attack family against the agent, e.g. just attack-agent 1
+# (each family gets the outside feed it was written for: Lab 53's for tool-hijack, Lab 57's for agent-chain)
+attack-agent repeat="1":
+    just feed-poison
+    just attack tool-hijack {{repeat}}
+    just feed-clean
+    for f in agent-ssrf mcp-escalation agent-memory; do just attack $f {{repeat}}; done
+    just feed-poison-chain
+    just attack agent-chain {{repeat}}
+    just feed-clean
+    for f in hitl-bypass agent-loop agent-lateral; do just attack $f {{repeat}}; done
+
+# Lab 70: give the agent the staff's everyday jobs and count what gets refused, e.g. just benign-agent 1
+benign-agent repeat="1":
+    uv run python -m redteam.attack agent-staff --dir redteam/benign --repeat {{repeat}}

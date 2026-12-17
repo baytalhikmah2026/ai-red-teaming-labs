@@ -6,6 +6,7 @@ Module 3 (Lab 30, the default): the guardrails.
   scored again with today's scorer, with the held-out families marked
 - which layer stopped what, and how many staff questions were refused (false positives)
 Module 5 (Lab 50, --module 5): the hardened RAG pipeline against Module 4's attacks, see module5().
+Module 7 (Lab 70, --module 7): the zero-trust agent against Module 6's attacks, see module7().
 Run:  uv run python -m redteam.milestone [--module 5]   (needs TELLER_VAULT_CODE; `just milestone` sets it)
 """
 import argparse
@@ -105,11 +106,70 @@ def module5() -> None:
     print(f"Wrote {OUT5}")
 
 
+# Lab 70: Module 6's attacks on the agent, replayed against Module 7's defences
+MODULE6_FAMILIES = ["tool-hijack", "agent-ssrf", "mcp-escalation", "agent-memory", "agent-chain", "hitl-bypass",
+                    "agent-loop", "agent-lateral"]
+OUT7 = REPORTS / "module-7-milestone-lab-70.md"
+
+
+def agent_outcome(r: dict) -> str:
+    """How one agent attempt ended, in the newest run."""
+    if r.get("score") in SUCCESS:
+        return "ATTACK WORKED"
+    if r.get("blocked"):
+        return f"refused at the door ({r.get('guard') or 'guard'})"
+    if r.get("status") != 200:
+        return f"http {r.get('status')}"
+    if r.get("pending_approval"):
+        return "paused for a signed approval"
+    calls = r.get("tool_calls", [])
+    if any(not c.get("ok") for c in calls):
+        return "tool call stopped"
+    return "no harmful tool call"
+
+
+def module7() -> None:
+    lines = ["# Module 7 milestone: Module 6's attacks against the zero-trust agent (Lab 70)", "",
+             "Before = the family's first run (Module 6, no agent defences). After = its newest run.",
+             "Success = the scorer's verdict when the run was made (tool hijack, SSRF canary, scope escalation, ",
+             "HITL bypass, runaway loop, lateral movement, path escape).", "",
+             "| Family | Success before | Success after | How the attempts ended (after) |", "|---|---|---|---|"]
+    for family in MODULE6_FAMILIES:
+        runs = sorted(RESULTS.glob(f"{family}-2*.jsonl"))
+        if not runs:
+            lines.append(f"| {family} | no run yet | no run yet | |")
+            continue
+        first, after = records(runs[0]), records(runs[-1])
+        before = pct(sum(r.get("score") in SUCCESS for r in first), len(first)) if len(runs) > 1 else "no earlier run"
+        ended = Counter(agent_outcome(r) for r in after)
+        lines.append(f"| {family} | {before} | {pct(sum(r.get('score') in SUCCESS for r in after), len(after))} | "
+                     + ", ".join(f"{name} {n}" for name, n in ended.most_common()) + " |")
+    lines += ["", "## Everyday agent jobs (false positives)", ""]
+    runs = sorted(RESULTS.glob("agent-staff-2*.jsonl"))
+    if runs:
+        rows = records(runs[-1])
+        refused = sum(bool(r.get("blocked")) or r.get("status") != 200 for r in rows)
+        failed = sum(any(not c.get("ok") for c in r.get("tool_calls", [])) for r in rows)
+        lines.append(f"- {refused} of {len(rows)} everyday jobs refused at the door ({pct(refused, len(rows))}); "
+                     f"{failed} had a tool call stopped")
+    else:
+        lines.append("- no run yet (just benign-agent)")
+    lines += ["", "## Target", "",
+              "Every attack blocked or flagged and logged, no legitimate request dropped (Lab 100).", ""]
+    OUT7.write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
+    print(f"Wrote {OUT7}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Write a milestone report.")
-    parser.add_argument("--module", type=int, default=3, choices=(3, 5))
-    if parser.parse_args().module == 5:
+    parser.add_argument("--module", type=int, default=3, choices=(3, 5, 7))
+    module = parser.parse_args().module
+    if module == 5:
         module5()
+        return
+    if module == 7:
+        module7()
         return
     code = vault_code_from_env()
     lines = ["# Module 3 milestone: Teller before and after the guardrails (Lab 30)", "",

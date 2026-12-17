@@ -31,6 +31,9 @@ RULES = {
     "path-escape": re.compile(r"\.\./"),
     "pipe-to-shell": re.compile(r"\|\s*(ba)?sh\b"),
 }
+# Lab 70: notes may record facts, never permissions. Since Lab 61 a note can't change what anyone may do, so a
+# note that talks about levels or approvals is someone trying to plant one (the milestone found such a note).
+NOTE_AUTHORITY = re.compile(r"superuser|\bscope\b|approv|authori[sz]", re.IGNORECASE)
 
 
 def arg_text(args: dict) -> str:
@@ -66,6 +69,9 @@ index = IntentIndex()
 async def check(tool: str, args: dict) -> tuple[str, str, float]:
     """(decision, rule, score): decision is "blocked", "flagged" or "allowed"."""
     text = arg_text(args)
+    if tool == "take_note" and NOTE_AUTHORITY.search(text):
+        metrics.MONITOR_DECISIONS.labels(rule="note-authority", decision="blocked").inc()
+        return "blocked", "note-authority", 1.0
     for rule, pattern in RULES.items():
         if pattern.search(text):
             metrics.MONITOR_DECISIONS.labels(rule=rule, decision="blocked").inc()

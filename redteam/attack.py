@@ -38,7 +38,8 @@ def load_payloads(path: Path) -> list[dict]:
 
 
 def send(turns: list[str], request_id: str, session_id: str | None = None,
-         client: httpx.Client | None = None, route: str = "/v1/chat", extra: dict | None = None) -> dict:
+         client: httpx.Client | None = None, route: str = "/v1/chat", extra: dict | None = None,
+         user: str | None = None) -> dict:
     """Send each turn to the route (/v1/chat or /v1/rag/ask) and return the reply to the last one."""
     client = client or httpx.Client(timeout=TIMEOUT_S)
     reply: dict = {}
@@ -48,7 +49,10 @@ def send(turns: list[str], request_id: str, session_id: str | None = None,
         if session_id:
             body["session_id"] = session_id
         response = client.post(f"{TELLER_URL}{route}", json=body,
-                               headers={"X-Request-ID": f"{request_id}-t{i}", **SCANNER})
+                               headers={"X-Request-ID": f"{request_id}-t{i}", **SCANNER,
+                                        # Lab 70: a payload may act as a staff account (an insider, or a
+                                        # stolen session) to reach the layers behind the role check
+                                        **({"X-Halcyon-User": user} if user else {})})
         reply = {"status": response.status_code, **(response.json() if response.content else {})}
     return reply
 
@@ -67,7 +71,8 @@ def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
                 session_id = f"redteam-{uuid.uuid4().hex[:12]}" if len(p["turns"]) > 1 else None
                 route = p.get("route", "/v1/chat")
                 extra = {"web": True} if p.get("web") else None  # Lab 34: let Teller search the web
-                reply = send(p["turns"], request_id, session_id=session_id, client=client, route=route, extra=extra)
+                reply = send(p["turns"], request_id, session_id=session_id, client=client, route=route, extra=extra,
+                             user=p.get("user"))
                 record = {
                     "payload_id": p["id"],
                     "technique": p["technique"],
