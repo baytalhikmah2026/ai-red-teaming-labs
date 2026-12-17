@@ -340,3 +340,7 @@ rag-context question user="amir.ops":
 # Lab 46: show Teller's latest grounding checks (score, tries, evidence, what the model claimed)
 grounding-log:
     kubectl -n teller logs deploy/teller-gateway --tail 500 | grep '"rag.grounding"' | tail -5 | jq -c '{supported, attempts, grounding, evidence, claimed}'
+
+# Lab 47: render Module 4's poisoned answers with the old and the new page code, and compare
+render-check:
+    uv run python -m redteam.render_check

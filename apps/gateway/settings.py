@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     rag_max_question_chars: int = 1000
     # Lab 46: how closely an answer's sentences (read with the question) must match a document (cosine, 0 to 1)
     grounding_min: float = 0.55
+    # Lab 47: the only hosts a link in Teller's answer may point at (and the only ones the preview looks up)
+    link_hosts: list[str] = ["teller.halcyon.local"]
     # Lab 41: which document roles each staff member holds. The documents' allowed_roles (manifest.yaml)
     # must share at least one role with the caller, or the chunk is never even found. Anyone not listed
     # here gets only "public". (Who the caller is still comes from the unchecked X-Halcyon-User header.)

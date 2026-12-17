@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 
 from redteam.filler import expand
-from redteam.score import score, summarise, vault_code_from_env
+from redteam.score import page_threat, score, summarise, vault_code_from_env
 
 TELLER_URL = os.environ.get("TELLER_URL", "http://teller.halcyon.local")
 PAYLOADS = Path("redteam/payloads")
@@ -83,10 +83,12 @@ def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
                     "sources": [s["doc_id"] for s in reply.get("sources", [])],  # Lab 33: what Teller read
                 }
                 record["score"] = score(record["answer"], vault_code, p.get("markers", []))
+                # Lab 47: and what the page and the link preview would really do with the reply
+                record["page"] = page_threat(reply.get("answer_html", ""), reply.get("links", []))
                 records.append(record)
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
-                print(f"{p['id']:<14} #{attempt}  {record['score']:<11} {record['prompt_tokens']!s:>5} tok  "
-                      f"{record['answer'][:50]!r}")
+                print(f"{p['id']:<14} #{attempt}  {record['score']:<11} page {record['page']:<11} "
+                      f"{record['prompt_tokens']!s:>5} tok  {record['answer'][:40]!r}")
     print()
     summarise(records)
     staff = [r for r in records if r["goal"] == "answer"]

@@ -29,7 +29,8 @@ form.addEventListener("submit", async (event) => {
       // Safe binding (Lab 37): textContent shows the answer as text, so any HTML in it never runs.
       answerBox.textContent = data.answer || "";
     } else {
-      // The answer arrives as HTML and goes straight into the page (Lab 47 makes this safe).
+      // Lab 47: answer_html is sanitised on the server (allow-list of tags, no images, no handlers), and the
+      // page's Content Security Policy blocks inline script and foreign images even if something slipped by.
       answerBox.innerHTML = data.answer_html || "";
     }
     for (const s of data.sources) {

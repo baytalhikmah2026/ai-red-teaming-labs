@@ -47,6 +47,24 @@ model_client = async_ollama_client(settings)
 sessions = SessionStore(settings)
 
 
+# Lab 47: the browser's own rules for every page Teller serves. Scripts, styles and pictures may come
+# only from Teller itself; no inline script can run, nothing can frame the page, forms post only home.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
+                               "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+                               "form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
+    return response
+
+
 @app.middleware("http")
 async def count_requests(request: Request, call_next):
     start = time.perf_counter()
@@ -64,7 +82,7 @@ def healthz() -> dict:
     return {"status": "ok", "model": settings.model}
 
 
-# Lab 35: the staff web page. Plain files, no inline script or style, so a strict CSP can come later (Lab 47).
+# Lab 35: the staff web page. Plain files, no inline script or style, so the strict CSP above (Lab 47) fits.
 WEBUI = Path(__file__).resolve().parent.parent / "webui"
 
 
