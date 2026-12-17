@@ -450,7 +450,8 @@ agent-audit-key:
     kubectl -n teller get secret teller-audit-key -o jsonpath='{.data.audit\.key}' | base64 -d | kubectl -n agents create secret generic teller-audit-key --from-file=audit.key=/dev/stdin --dry-run=client -o yaml | kubectl apply -f -
 
 # Lab 51: start the MCP servers and the agent in namespace agents (Lab 52: and the shell server in sandbox)
-agent-up:
+# Lab 63: first fresh mTLS certificates (they live 24 hours), so a break of a day never leaves them expired
+agent-up: mtls-certs
     kubectl apply -k apps/mcp_tools/k8s
     kubectl apply -k apps/mcp_tools/k8s/shell
     kubectl -n agents rollout status deployment --timeout=180s
@@ -519,3 +520,13 @@ gvisor-install:
 gvisor-check:
     @echo "VM kernel:    $(uname -r)"
     @echo "shell kernel: $(kubectl -n sandbox exec deploy/shell -- python -c 'import platform; print(platform.release())')"
+
+# Lab 63: a second provisioner on the bank's CA, for short-lived (24 hour) mTLS certificates only
+mtls-provisioner:
+    kubectl -n security exec deploy/step-ca -- step ca provisioner add halcyon-mtls --type JWK --create --password-file /run/secrets/step-ca/password --x509-default-dur 24h --x509-max-dur 72h --x509-min-dur 5m
+    kubectl -n security rollout restart deployment/step-ca
+    kubectl -n security rollout status deployment/step-ca --timeout=120s
+
+# Lab 63: issue (or renew) the agent's and the tool servers' mTLS certificates (needs ca-forward)
+mtls-certs:
+    bash scripts/issue-mtls.sh

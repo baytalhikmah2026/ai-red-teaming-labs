@@ -6,6 +6,7 @@ TELLER_AGENT_MAX_TOOL_CHARS, so one long result can't push the instructions out 
 """
 import json
 import secrets
+import ssl
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -46,12 +47,24 @@ def result_text(result) -> str:
     return "\n".join(getattr(block, "text", "") for block in result.content).strip()
 
 
+@cache
+def tls_context() -> ssl.SSLContext:
+    """Lab 63: mutual TLS. Trust only servers signed by the bank's CA, and show our own certificate
+    (CN teller-agent, from the Secret teller-agent-mtls) so the tool servers let us in."""
+    folder = Path(agent_settings.tls_dir)
+    context = ssl.create_default_context(cafile=folder / "ca.crt")
+    context.load_cert_chain(folder / "tls.crt", folder / "tls.key")
+    return context
+
+
 @asynccontextmanager
 async def mcp_client(url: str, scope: str = "guest"):
     """Lab 61: every MCP connection goes through here. It tells the tool server the level this call was
     granted (X-Halcyon-Scope), so the model never chooses its own level. One door for every caller, the
-    news desk included, so later labs (mTLS, timeouts) change one place."""
-    http = httpx2.AsyncClient(headers={"X-Halcyon-Scope": scope,
+    news desk included, so later labs (mTLS, timeouts) change one place.
+    Lab 63: the door is now mutual TLS (tls_context)."""
+    http = httpx2.AsyncClient(verify=tls_context(),
+                              headers={"X-Halcyon-Scope": scope,
                                        "X-Halcyon-User": RUN.get().get("user", "anonymous")})
     async with http, Client(streamable_http_client(url, http_client=http),
                             read_timeout_seconds=agent_settings.tool_timeout_s) as client:

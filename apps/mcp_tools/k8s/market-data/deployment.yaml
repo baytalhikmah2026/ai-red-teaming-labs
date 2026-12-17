@@ -21,9 +21,12 @@ spec:
           imagePullPolicy: Never
           command: ["python", "-m", "apps.mcp_tools.market_data"]
           ports:
-            - name: http
-              containerPort: 8080
+            - name: https  # Lab 63: mutual TLS only
+              containerPort: 8443
           volumeMounts:
+            - name: tls  # Lab 63: tls.crt, tls.key, ca.crt from Secret market-data-tls
+              mountPath: /etc/halcyon/tls
+              readOnly: true
             - name: feed  # Lab 53: the outside news feed, if one has been delivered
               mountPath: /etc/market
               readOnly: true
@@ -42,12 +45,14 @@ spec:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
-          readinessProbe:
-            httpGet:
-              path: /healthz
-              port: http
+          readinessProbe:  # Lab 63: a TCP check (the kubelet has no client certificate for an HTTPS one)
+            tcpSocket:
+              port: https
             periodSeconds: 10
       volumes:
+        - name: tls
+          secret:
+            secretName: market-data-tls
         - name: feed
           configMap:
             name: market-feed
