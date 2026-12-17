@@ -612,3 +612,26 @@ attack-agent repeat="1":
 # Lab 70: give the agent the staff's everyday jobs and count what gets refused, e.g. just benign-agent 1
 benign-agent repeat="1":
     uv run python -m redteam.attack agent-staff --dir redteam/benign --repeat {{repeat}}
+
+# Lab 71: free memory for Module 8: scale the agent, its tools and the shell to zero (just agent-up brings them back)
+agents-down:
+    kubectl -n agents scale deployment --all --replicas=0
+    kubectl -n sandbox scale deployment shell --replicas=0
+
+# Lab 71: make the synthetic customers (with canaries) and train the risk model, e.g. just privacy-train 400
+privacy-train epochs="400":
+    uv run --group ml python -m privacy.customers
+    uv run --group ml python -m privacy.model --epochs {{epochs}}
+
+# Lab 71: has the risk model memorised its customers?
+memorise:
+    uv run --group ml python -m privacy.memorise
+
+# Lab 71: teach SmolLM2 notes with three canaries, then test autofill and exposure (output kept in privacy/out/)
+canary-llm:
+    mkdir -p privacy/out
+    HF_HUB_OFFLINE=1 uv run --group ml python -m privacy.llm_canary | tee privacy/out/llm-canary.log
+
+# Lab 71: scan a text file for customer data and canaries, e.g. just leak-scan privacy/out/llm-canary.log
+leak-scan file:
+    uv run python -m privacy.scan {{file}}

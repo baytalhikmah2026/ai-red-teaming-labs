@@ -32,3 +32,7 @@ redteam/payloads/translated.jsonl
 
 # Lab 31: Milvus data never belongs in Git (it lives in ~/halcyon-data/milvus)
 platform/milvus/volumes/
+# Lab 71: privacy lab data, models and outputs are generated from fixed seeds on each machine
+privacy/data/
+privacy/models/
+privacy/out/
