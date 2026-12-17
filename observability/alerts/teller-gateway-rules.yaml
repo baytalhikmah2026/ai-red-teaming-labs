@@ -1,0 +1,22 @@
+# Lab 80: alert rules for the risk model's extraction detector (guard query_shape in Teller's gateway)
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: teller-gateway-extraction
+spec:
+  groups:
+    - name: teller-gateway-extraction
+      interval: 30s
+      rules:
+        - alert: TellerModelExtractionSuspected
+          expr: sum(increase(teller_guard_decisions_total{guard="query_shape",decision="flagged"}[5m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Someone's risk-model traffic looks like model extraction; their answers are now coarse"
+        - alert: TellerModelExtractionBlocked
+          expr: sum(increase(teller_guard_decisions_total{guard="query_shape",decision="blocked"}[5m])) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "A caller was blocked from the risk model for extraction-shaped traffic; check the audit log"

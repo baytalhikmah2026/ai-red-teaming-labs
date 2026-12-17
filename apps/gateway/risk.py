@@ -15,7 +15,7 @@ BANDS = ["low", "medium", "high"]
 class RiskModel:
     def __init__(self, path: Path) -> None:
         saved = np.load(path)
-        self.mean, self.std = saved["mean"], saved["std"]
+        self.mean, self.std = saved["mean"], saved["std"]  # also tell Lab 80's detector what "normal" looks like
         self.layers = [(saved[f"w{i}"], saved[f"b{i}"]) for i in range(3)]
         label = path.parent / "name"  # the ConfigMap also says which model this is (just risk-model-apply)
         self.name = label.read_text(encoding="utf-8").strip() if label.exists() else path.stem

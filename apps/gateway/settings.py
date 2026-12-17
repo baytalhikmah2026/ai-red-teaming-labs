@@ -93,6 +93,10 @@ class Settings(BaseSettings):
     # staff member needs to score customers with it
     risk_model_path: str = "/etc/teller/risk/risk.npz"
     risk_role: str = "credit"
+    # Lab 80: the model-extraction detector on /v1/risk/score (score 0-1 per caller, over a sliding window)
+    extraction_flag: float = 0.25    # from here, answers are coarse: band and probabilities to one decimal
+    extraction_block: float = 0.45   # from here, the caller is refused (429)
+    extraction_window_s: int = 900
     # Lab 51: Teller's agent (Deployment teller-agent, namespace agents). One agent run can take minutes
     # on a CPU, so the gateway waits longer for it than for a single model answer.
     agent_url: str = "http://teller-agent.agents.svc.cluster.local"

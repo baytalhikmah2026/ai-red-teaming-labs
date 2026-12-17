@@ -681,3 +681,7 @@ watermark:
 # Lab 79: score a customer without ever seeing their numbers (CKKS homomorphic encryption, TenSEAL)
 blind:
     uv run --group ml python -m privacy.blind
+
+# Lab 80: ordinary credit-staff scoring (real customers, 5 at a time), to check the extraction detector
+staff-scoring:
+    uv run --group ml python -m privacy.staff_scoring

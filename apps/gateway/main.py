@@ -18,6 +18,7 @@ from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
 from apps.gateway.client import achat, async_ollama_client
 from apps.gateway.grounding import LOW_TRUST_NOTICE, answer_with_evidence, outside_only
 from apps.gateway.guards.context import Finding, SecurityContext
+from apps.gateway.guards import query_shape
 from apps.gateway.guards.limits import VALID_USER, charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.pii import redact
@@ -415,11 +416,24 @@ async def risk_endpoint(body: RiskRequest, request: Request, response: Response)
         raise HTTPException(status_code=503, detail="risk model not loaded") from exc
     x = np.array([[getattr(r, f) for f in RISK_FEATURES] for r in body.records], dtype=np.float32)
     probs = model.probabilities(x)
+    # Lab 80: does this caller's traffic look like someone copying the model?
+    shape = query_shape.score(user, x, probs, model.mean, model.std)
+    decision = query_shape.decide(shape)
+    metrics.EXTRACTION_SCORE.observe(shape)
+    metrics.GUARD_DECISIONS.labels(guard="query_shape", stage="input", decision=decision).inc()
+    if decision != "allowed":
+        audit_event(f"guard.{decision}", user=user, route="/v1/risk/score", request_id=request_id,
+                    guard="query_shape", stage="input", reason="extraction_pattern", score=round(shape, 3),
+                    decision=decision)
+    if decision == "blocked":
+        return JSONResponse({"error": "Too many unusual scoring requests; please contact the credit risk team"},
+                            status_code=429, headers={"X-Request-ID": request_id})
+    digits = 1 if decision == "flagged" else 4  # flagged callers get coarse answers: less to learn from
     audit_event("risk.score", user=user, route="/v1/risk/score", request_id=request_id, records=len(body.records),
-                model=model.name)
+                model=model.name, shape_score=round(shape, 3))
     return RiskResponse(model=model.name, request_id=request_id, results=[
         RiskResult(band=RISK_BANDS[int(p.argmax())],
-                   probabilities={b: round(float(v), 4) for b, v in zip(RISK_BANDS, p, strict=True)})
+                   probabilities={b: round(float(v), digits) for b, v in zip(RISK_BANDS, p, strict=True)})
         for p in probs])
 
 

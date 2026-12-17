@@ -7,3 +7,4 @@ labels:
       app.kubernetes.io/part-of: halcyon-ai
 resources:
   - teller-agent-rules.yaml
+  - teller-gateway-rules.yaml

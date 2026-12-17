@@ -29,3 +29,6 @@ RAG_CONTEXT_RATIO = Histogram("teller_rag_context_ratio", "Instruction tokens di
 RAG_REJECTED = Counter("teller_rag_rejected", "Retrieved chunks dropped before the model saw them", ["reason"])
 # Lab 76: personal data removed from messages (input) and answers (output), by type
 PII_REDACTIONS = Counter("teller_pii_redactions", "Personal data items redacted", ["entity", "stage"])
+# Lab 80: how much a caller's risk-model traffic looks like model extraction (0-1)
+EXTRACTION_SCORE = Histogram("teller_extraction_score", "Model-extraction score of risk-model callers",
+                             buckets=(0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.55, 0.6, 0.8, 1.0))
