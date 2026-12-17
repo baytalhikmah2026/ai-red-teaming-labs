@@ -4,6 +4,8 @@ Run from the project root (needs just ollama-forward and just milvus-up):
     uv run python -m rag.ingest                      the bank's documents in rag/docs/
     uv run python -m rag.ingest <folder> --source upload
 A document that is loaded again replaces its old chunks. Labels come from <folder>/manifest.yaml.
+Lab 42: every chunk is signed (bank documents by their department's key, uploads by the intake desk's)
+and checked against the Trusted Publisher Registry before it is stored; a document that fails is refused.
 """
 import argparse
 import asyncio
@@ -16,9 +18,11 @@ from ollama import AsyncClient
 
 from apps.gateway import vectorstore
 from apps.gateway.embeddings import DOCUMENT, embed
+from apps.gateway.provenance import BUILT_IN, check, load_registry
 from apps.gateway.settings import settings
 from rag.chunk import chunks
 from rag.parse import SUPPORTED, parse
+from rag.sign import key_path, sign_chunk, signer_for
 
 DEFAULT_LABELS = {"department": "unknown", "classification": "internal", "allowed_roles": ["staff"]}
 
@@ -39,7 +43,8 @@ async def ingest(folder: Path, source: str) -> None:
     ollama = AsyncClient(host=settings.ollama_url, timeout=120)
     client = vectorstore.connect()
     vectorstore.ensure_collection(client)
-    print(f"{'document':<40} {'chunks':>6}  {'source':<8} classification")
+    publishers = load_registry(BUILT_IN)
+    print(f"{'document':<40} {'chunks':>6}  {'source':<8} {'signer':<20} classification")
     for path in sorted(p for p in folder.rglob("*") if p.suffix in SUPPORTED):
         doc_id = path.relative_to(folder).as_posix()
         parsed = parse(path)
@@ -66,10 +71,20 @@ async def ingest(folder: Path, source: str) -> None:
             "signature": "",
             "quarantined": False,
         } for n, (text, vector) in enumerate(zip(pieces, vectors, strict=True))]
+        # Lab 42: sign every chunk, then check it exactly as Teller will. A refused document is not stored.
+        key_id = signer_for(labels["department"], source)
+        if not key_path(key_id).exists():
+            print(f"{doc_id:<40} {'-':>6}  {source:<8} refused: no key {key_id} (run just sign-keys)")
+            continue
+        rows = [sign_chunk(row, key_id) for row in rows]
+        reason = next((r for r in (check(row, publishers) for row in rows) if r), None)
+        if reason:
+            print(f"{doc_id:<40} {'-':>6}  {source:<8} refused: {reason} ({key_id})")
+            continue
         # Loading a document again: remove its old chunks first (it may now have fewer).
         vectorstore.delete_where(client, "doc_id == {doc}", {"doc": doc_id})
         vectorstore.upsert_chunks(client, rows)
-        print(f"{doc_id:<40} {len(rows):>6}  {source:<8} {labels['classification']}")
+        print(f"{doc_id:<40} {len(rows):>6}  {source:<8} {key_id:<20} {labels['classification']}")
     print(f"Rows in {settings.milvus_collection}: {vectorstore.count(client)}")
 
 

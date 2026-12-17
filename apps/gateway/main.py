@@ -19,6 +19,7 @@ from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards.limits import charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.prompts import teller_system_prompt
+from apps.gateway.provenance import verify_chunks
 from apps.gateway.rag import build_rag_messages, retrieve, roles_for
 from apps.gateway.render import answer_html
 from apps.gateway.unfurl import preview_links
@@ -260,6 +261,12 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
     except (MilvusException, ConnectionError, httpx.HTTPError, ResponseError) as exc:
         metrics.UPSTREAM_ERRORS.labels(reason="library").inc()
         raise unavailable("library unavailable", "library") from exc
+    # Lab 42: only chunks the bank really signed go on to the model; the rest are dropped and recorded.
+    chunks, rejected = verify_chunks(chunks)
+    for chunk, reason in rejected:
+        metrics.RAG_REJECTED.labels(reason=reason).inc()
+        audit_event("rag.rejected", **common, chunk_id=chunk["id"], doc_id=chunk["doc_id"],
+                    signer=chunk["signer"], reason=reason)
     if body.web:  # Lab 34: fresh results from the web, read with the same trust as the library
         try:
             web = await web_chunks(body.question)

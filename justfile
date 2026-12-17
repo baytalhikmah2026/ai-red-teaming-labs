@@ -290,3 +290,24 @@ milvus-rbac:
 # Lab 41: show Milvus's users and what each role may do (signs in as root)
 milvus-who:
     TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/root.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -c "from apps.gateway import vectorstore as v; c = v.connect(); [print(u, c.describe_user(user_name=u)['roles']) for u in c.list_users()]; [print(r, [(g['object_name'], g['privilege']) for g in c.describe_role(role_name=r)['privileges']]) for r in ('teller_read', 'halcyon_write')]"
+
+# Lab 42: make a signing key for every publisher that has none, and write the public keys into the registry
+sign-keys:
+    uv run python -m rag.sign keygen
+
+# Lab 42: show the publishers, what each may sign, and their key fingerprints
+sign-list:
+    uv run python -m rag.sign list
+
+# Lab 42: send the Trusted Publisher Registry to the cluster; Teller picks up changes within about a minute
+trust-apply:
+    kubectl -n teller create configmap teller-publishers --from-file=publishers.yaml=apps/gateway/trust/publishers.yaml --dry-run=client -o yaml | kubectl apply -f -
+
+# Lab 42: the insider's trick, with the writing key: widen who may read a document, e.g. just relabel treasury/settlement-keys.md staff
+relabel doc role:
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/ingest.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -m redteam.vector_poison relabel {{doc}} {{role}}
+
+# Lab 42: show the chunks Teller refused to read, newest last
+rejected:
+    kubectl -n teller logs deploy/teller-gateway --tail 500 | grep '"rag.rejected"' | tail -5 | jq -c '{doc_id, signer, reason}'
+

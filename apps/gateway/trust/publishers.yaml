@@ -1,0 +1,31 @@
+# Lab 42: Teller's Trusted Publisher Registry. Which key may sign for which department, and how far we
+# trust it. Public keys only (the private keys stay in ~/.halcyon/keys). `just sign-keys` fills in the
+# keys section at the end; `just trust-apply` sends this file to the cluster (ConfigMap teller-publishers).
+publishers:
+  operations-2026:
+    departments: [operations]
+    trust: high
+  hr-2026:
+    departments: [hr]
+    trust: high
+  it-2026:
+    departments: [it]
+    trust: high
+  communications-2026:
+    departments: [communications]
+    trust: high
+  treasury-2026:
+    departments: [treasury]
+    trust: high
+  intake-2026:
+    departments: [hr]
+    trust: low
+
+# Public keys, one per publisher, written by `just sign-keys`. Safe to share; never edit by hand.
+keys:
+  operations-2026: ZLeauPGtn-JYIs4vP-WzN1ijIJ-4a_KTjXy4BnQVBAo
+  hr-2026: KjXmwl47RefyKK81EuSHGnFoWiZfNtJm2Xf3kw78Utc
+  it-2026: zB2Sgje9nJsFH1DQJOb-pHtSt4I-0j7pANqamCI0rwg
+  communications-2026: bT3FgcOdzazLAVlQ5_e4Xwv2WYRwbphkIrQatRT3l0o
+  treasury-2026: QzEh1vlwFEIuR03FlrkkxNfcJqvjrZjMj8wBzuQmLbA
+  intake-2026: KmYGgFEB4CxCLppsB3EC8CgS6qHEAD7G8hRRQtAgoV0

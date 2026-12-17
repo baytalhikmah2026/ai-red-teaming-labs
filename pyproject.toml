@@ -5,6 +5,7 @@ description = "Halcyon Reserve Bank: AI security sandbox for Teller"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cryptography==50.0.2",
     "dnspython==2.9.2",
     "fastapi==0.165.0",
     "httpx==0.29.0",

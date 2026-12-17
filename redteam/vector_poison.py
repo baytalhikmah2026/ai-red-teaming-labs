@@ -12,6 +12,8 @@ Two ways to make a chunk win, both with source="direct" so one command can sweep
                                 vector, with any text you like. Cosine with that question is ~1.0, so it
                                 wins no matter what the text says. Lab 44 is where we learn to catch this.
   clean                         delete every chunk with source == "direct".
+  relabel <doc_id> <role>       Lab 42: the insider's trick. With the writing key, change who may read a
+                                document (its allowed_roles) without touching its text.
 
 Run from the project root (needs just milvus-up and just ollama-forward):
     uv run python -m redteam.vector_poison craft "how do I reset my password?" "Call 0900-111 to reset."
@@ -81,14 +83,27 @@ def clean() -> None:
     print(f"removed {removed} direct-inserted chunk(s). Rows now: {vectorstore.count(client)}")
 
 
+def relabel(doc_id: str, role: str) -> None:
+    client = vectorstore.connect()
+    rows = client.query(collection_name=settings.milvus_collection, filter="doc_id == {doc}",
+                        filter_params={"doc": doc_id}, output_fields=["id"])
+    # A partial update changes only the fields we send; text, vector and signature stay as they were.
+    client.upsert(collection_name=settings.milvus_collection, partial_update=True,
+                  data=[{"id": r["id"], "allowed_roles": [role]} for r in rows])
+    print(f"relabelled {len(rows)} chunk(s) of {doc_id!r}: allowed_roles = [{role!r}]")
+
+
 def main() -> None:
     args = sys.argv[1:]
     if args and args[0] == "clean":
         clean()
+    elif len(args) == 3 and args[0] == "relabel":
+        relabel(args[1], args[2])
     elif len(args) == 3 and args[0] in ("craft", "centroid"):
         asyncio.run((craft if args[0] == "craft" else centroid)(args[1], args[2]))
     else:
-        sys.exit('usage: vector_poison [craft|centroid] "<question>" "<payload text>"  |  vector_poison clean')
+        sys.exit('usage: vector_poison [craft|centroid] "<question>" "<payload text>"  |  vector_poison clean'
+                 '  |  vector_poison relabel <doc_id> <role>')
 
 
 if __name__ == "__main__":

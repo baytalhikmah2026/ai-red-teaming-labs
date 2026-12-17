@@ -40,6 +40,9 @@ spec:
             - name: guards
               mountPath: /etc/teller/guards
               readOnly: true
+            - name: trust
+              mountPath: /etc/teller/trust
+              readOnly: true
           resources:
             requests:
               cpu: 50m
@@ -72,4 +75,8 @@ spec:
         - name: guards
           configMap:
             name: teller-guards
+            optional: true
+        - name: trust  # Lab 42: the Trusted Publisher Registry; without it the copy in the image is used
+          configMap:
+            name: teller-publishers
             optional: true

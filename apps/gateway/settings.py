@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     session_max_chars: int = 12000
     # Lab 22: folder of guard files that can change while Teller runs (ConfigMap teller-guards)
     guards_dir: str = "/etc/teller/guards"
+    # Lab 42: folder of the Trusted Publisher Registry (ConfigMap teller-publishers)
+    trust_dir: str = "/etc/teller/trust"
     # Lab 23: cosine similarity to known attacks. From Lab 29 the sensitivity dial sets these
     # (defaults/sensitivity.yaml); the values here are only used if the dial has no value.
     similarity_block: float = 0.85
