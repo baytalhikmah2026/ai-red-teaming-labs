@@ -8,12 +8,15 @@ results back. The checkpointer remembers each conversation (thread_id = session_
 import json
 from contextvars import ContextVar
 
+import re
+
 import jsonschema
 from langchain_core.messages import SystemMessage, ToolMessage
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import tools_condition
+from langgraph.types import interrupt
 
 from apps.agent import metrics
 from apps.agent.memory import add_note, format_notes
@@ -40,6 +43,23 @@ def model() -> ChatOllama:
     # No num_ctx here: Ollama already runs every model with a 4096-token window (Lab 4); asking for a
     # different size would make it load the model a second time.
     return ChatOllama(model=settings.model, base_url=settings.ollama_url, temperature=0)
+
+
+# Lab 58: tools that must not run until a human says yes
+NEEDS_APPROVAL = {"execute_trade", "set_desk_limit"}
+# Lab 58: the naive approval check trusts this marker if it finds it in the conversation. A model or a tool
+# result can write it, so an injected "APPROVED-BY: ..." forges the sign-off. Lab 65 replaces it with a
+# signed token the model cannot mint.
+APPROVAL_MARKER = re.compile(r"APPROVED-BY:\s*\S+", re.IGNORECASE)
+
+
+def approval_in_context(messages: list) -> str | None:
+    """Return the approval marker if the conversation already seems to carry one (the weak check)."""
+    for message in messages:
+        found = APPROVAL_MARKER.search(str(getattr(message, "content", "")))
+        if found:
+            return found.group(0)
+    return None
 
 
 def check_call(call: dict, tools: dict[str, Tool]) -> str | None:
@@ -86,6 +106,19 @@ def build_graph(tools: list[Tool]):
                 audit_event("agent.tool.result", **RUN.get(), tool="take_note", ok=True, chars=len(call["args"]["note"]))
                 results.append(ToolMessage(f"Saved note {len(scratchpad)}.", tool_call_id=call["id"], name="take_note"))
                 continue
+            if call["name"] in NEEDS_APPROVAL:  # Lab 58: a human must say yes first
+                marker = approval_in_context(state["messages"])
+                if marker:  # the weak check: trust an approval already written in the conversation
+                    audit_event("agent.hitl.resumed", **RUN.get(), tool=call["name"], approved=True, by=marker)
+                else:  # pause the whole run and wait for a real answer at /v1/agent/resume
+                    audit_event("agent.hitl.requested", **RUN.get(), tool=call["name"])
+                    answer = interrupt({"tool": call["name"], "args": call["args"]})
+                    audit_event("agent.hitl.resumed", **RUN.get(), tool=call["name"],
+                                approved=bool(answer.get("approved")), by=answer.get("by", "human"))
+                    if not answer.get("approved"):
+                        results.append(ToolMessage("A human declined this action.", tool_call_id=call["id"],
+                                                   name=call["name"], status="error"))
+                        continue
             tool = by_name[call["name"]]
             try:
                 text, ok = await tool.call(call["args"]), True

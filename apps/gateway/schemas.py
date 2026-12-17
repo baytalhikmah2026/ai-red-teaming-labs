@@ -64,6 +64,14 @@ class AgentRequest(BaseModel):
     session_id: str | None = Field(default=None, description="Conversation id: the agent remembers this conversation")
 
 
+class AgentResumeRequest(BaseModel):
+    """Lab 58: a human's answer to a paused agent run."""
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(min_length=1)
+    approve: bool
+
+
 class ToolCall(BaseModel):
     tool: str
     args: dict
@@ -82,3 +90,4 @@ class AgentResponse(BaseModel):
     latency_ms: int
     blocked: bool = False
     guard: str | None = None
+    pending_approval: dict | None = None  # Lab 58: set when the agent paused for a human to approve a tool

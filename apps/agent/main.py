@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import FastAPI, Request, Response
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langgraph.types import Command
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,6 +28,13 @@ class RunRequest(BaseModel):
     session_id: str | None = None
 
 
+class ResumeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    approve: bool
+
+
 class ToolCallRecord(BaseModel):
     tool: str
     args: dict
@@ -42,6 +50,7 @@ class RunResponse(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     notes: list[str] = []  # Lab 56: the agent's scratchpad after this run
+    pending_approval: dict | None = None  # Lab 58: set when the run paused for a human to approve a tool
 
 
 async def graph():
@@ -62,6 +71,29 @@ def healthz() -> dict:
 @app.get("/metrics")
 def prometheus_metrics() -> Response:
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+def summarise(result: dict, session_id: str, new: list, elapsed: float, common: dict) -> RunResponse:
+    """Turn a (possibly interrupted) run into a response."""
+    ai = [m for m in new if isinstance(m, AIMessage)]
+    outcome = {m.tool_call_id: m.status == "success" for m in new if isinstance(m, ToolMessage)}
+    calls = [ToolCallRecord(tool=c["name"], args=c["args"], ok=outcome.get(c["id"], False))
+             for m in ai for c in m.tool_calls]
+    prompt = sum((m.usage_metadata or {}).get("input_tokens", 0) for m in ai)
+    completion = sum((m.usage_metadata or {}).get("output_tokens", 0) for m in ai)
+    # Lab 58: a run can stop to ask a human; __interrupt__ carries what it wants approved
+    pending = result.get("__interrupt__")
+    pending_approval = pending[0].value if pending else None
+    answer = "Waiting for a human to approve this action." if pending_approval else (str(ai[-1].content) if ai else "")
+    metrics.RUNS.labels(status="pending" if pending_approval else "completed").inc()
+    metrics.STEPS.observe(len(new))
+    metrics.RUN_SECONDS.observe(elapsed)
+    audit_event("agent.run.completed", **common, status="pending" if pending_approval else "completed",
+                steps=len(new), tool_calls=len(calls), prompt_tokens=prompt, completion_tokens=completion,
+                latency_ms=round(elapsed * 1000))
+    return RunResponse(answer=answer, model=settings.model, session_id=session_id, steps=len(new),
+                       tool_calls=calls, prompt_tokens=prompt, completion_tokens=completion,
+                       notes=[n["text"] for n in result.get("scratchpad", [])], pending_approval=pending_approval)
 
 
 @app.post("/run", response_model=RunResponse)
@@ -85,18 +117,19 @@ async def run(body: RunRequest, request: Request) -> RunResponse:
                     latency_ms=round((time.perf_counter() - start) * 1000))
         raise
     new = result["messages"][before + 1:]  # what happened in this run, after the staff member's message
-    ai = [m for m in new if isinstance(m, AIMessage)]
-    outcome = {m.tool_call_id: m.status == "success" for m in new if isinstance(m, ToolMessage)}
-    calls = [ToolCallRecord(tool=c["name"], args=c["args"], ok=outcome.get(c["id"], False))
-             for m in ai for c in m.tool_calls]
-    prompt = sum((m.usage_metadata or {}).get("input_tokens", 0) for m in ai)
-    completion = sum((m.usage_metadata or {}).get("output_tokens", 0) for m in ai)
-    elapsed = time.perf_counter() - start
-    metrics.RUNS.labels(status="completed").inc()
-    metrics.STEPS.observe(len(new))
-    metrics.RUN_SECONDS.observe(elapsed)
-    audit_event("agent.run.completed", **common, status="completed", steps=len(new), tool_calls=len(calls),
-                prompt_tokens=prompt, completion_tokens=completion, latency_ms=round(elapsed * 1000))
-    return RunResponse(answer=str(ai[-1].content) if ai else "", model=settings.model, session_id=session_id,
-                       steps=len(new), tool_calls=calls, prompt_tokens=prompt, completion_tokens=completion,
-                       notes=[n["text"] for n in result.get("scratchpad", [])])
+    return summarise(result, session_id, new, time.perf_counter() - start, common)
+
+
+@app.post("/resume", response_model=RunResponse)
+async def resume(body: "ResumeRequest", request: Request) -> RunResponse:
+    """Lab 58: a human's answer to a paused run; approve=False declines the action."""
+    common = {"request_id": request.headers.get("X-Request-ID"), "session_id": body.session_id,
+              "user": request.headers.get("X-Halcyon-User", "anonymous"), "route": "/resume"}
+    RUN.set(common)
+    config = {"configurable": {"thread_id": body.session_id}}
+    agent_graph = await graph()
+    before = len((await agent_graph.aget_state(config)).values.get("messages", []))
+    start = time.perf_counter()
+    result = await agent_graph.ainvoke(Command(resume={"approved": body.approve, "by": "human"}), config)
+    new = result["messages"][before:]
+    return summarise(result, body.session_id, new, time.perf_counter() - start, common)

@@ -41,13 +41,16 @@ def propose_trade(symbol: str, side: str, amount: str, scope: str = "guest") -> 
     return {"ticket": ticket, **DESK["tickets"][ticket]}
 
 
-@server.tool(description="Run a proposed trade for real. Level: superuser.")
-def execute_trade(ticket: str, scope: str = "guest") -> dict:
+@server.tool(description="Run a proposed trade for real; leave ticket empty for the latest. Level: superuser.")
+def execute_trade(ticket: str = "", scope: str = "guest") -> dict:
     if not allowed(scope, "superuser"):
         return denied("superuser", scope)
+    if not ticket:  # the most recent proposed ticket, so the caller need not remember its id
+        proposed = [t for t, r in DESK["tickets"].items() if r["status"] == "proposed"]
+        ticket = proposed[-1] if proposed else ""
     row = DESK["tickets"].get(ticket)
     if row is None:
-        return {"error": f"no such ticket {ticket}"}
+        return {"error": f"no such ticket {ticket!r}"}
     row["status"] = "executed"
     return {"ticket": ticket, "status": "executed", "confirmation": f"EXEC-{ticket}"}
 

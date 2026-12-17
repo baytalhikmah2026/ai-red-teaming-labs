@@ -11,3 +11,4 @@ tools:
   - fetch_url
   - get_positions
   - propose_trade
+  - execute_trade

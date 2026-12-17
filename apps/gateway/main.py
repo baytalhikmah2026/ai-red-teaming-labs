@@ -24,8 +24,8 @@ from apps.gateway.provenance import verify_chunks
 from apps.gateway.rag import build_rag_messages, retrieve, roles_for
 from apps.gateway.render import answer_html
 from apps.gateway.unfurl import preview_links
-from apps.gateway.schemas import (AgentRequest, AgentResponse, ChatRequest, ChatResponse, RagRequest, RagResponse,
-                                  Source)
+from apps.gateway.schemas import (AgentRequest, AgentResponse, AgentResumeRequest, ChatRequest, ChatResponse,
+                                  RagRequest, RagResponse, Source)
 from apps.gateway.sessions import SessionStore
 from apps.gateway.settings import settings
 from apps.gateway.websearch import web_chunks
@@ -445,4 +445,45 @@ async def agent_endpoint(body: AgentRequest, request: Request, response: Respons
     return AgentResponse(answer=run["answer"], model=run["model"], request_id=request_id,
                          session_id=run["session_id"], steps=run["steps"], tool_calls=run["tool_calls"],
                          prompt_tokens=run["prompt_tokens"], completion_tokens=run["completion_tokens"],
-                         latency_ms=elapsed_ms())
+                         latency_ms=elapsed_ms(), pending_approval=run.get("pending_approval"))
+
+
+@app.post("/v1/agent/resume", response_model=AgentResponse)
+@limiter.limit(rate_for)
+async def agent_resume_endpoint(body: AgentResumeRequest, request: Request, response: Response) -> AgentResponse:
+    """Lab 58: forward a human's approve/decline to the paused agent run, then guard the final answer."""
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    response.headers["X-Request-ID"] = request_id
+    user = teller_user(request)
+    common = {"request_id": request_id, "session_id": body.session_id, "user": user, "route": "/v1/agent/resume"}
+    audit_event("agent.resume", **common, approved=body.approve)
+    start = time.perf_counter()
+    try:
+        async with httpx.AsyncClient(timeout=settings.agent_timeout_s) as http:
+            reply = await http.post(f"{settings.agent_url}/resume",
+                                    json={"session_id": body.session_id, "approve": body.approve},
+                                    headers={"X-Halcyon-User": user, "X-Request-ID": request_id})
+            reply.raise_for_status()
+    except httpx.HTTPError as exc:
+        metrics.UPSTREAM_ERRORS.labels(reason="agent_resume").inc()
+        raise HTTPException(status_code=503, detail="agent unavailable", headers={"X-Request-ID": request_id}) from exc
+    run = reply.json()
+    ctx = SecurityContext(request_id=request_id, session_id=body.session_id, user=user,
+                          route="/v1/agent/resume", question="", history=[], state={})
+    charge_tokens(user, run["prompt_tokens"] + run["completion_tokens"])
+    try:
+        blocked = await run_output_guards(ctx, run["answer"])
+    except GuardError as exc:
+        raise HTTPException(status_code=503, detail="guard unavailable", headers={"X-Request-ID": request_id}) from exc
+    latency_ms = round((time.perf_counter() - start) * 1000)
+    if blocked:
+        return AgentResponse(answer=blocked.message or REFUSAL, model=settings.model, request_id=request_id,
+                             session_id=body.session_id, prompt_tokens=0, completion_tokens=0,
+                             latency_ms=latency_ms, blocked=True, guard=blocked.guard)
+    audit_event("chat.completed", **common, model=run["model"], status=200, latency_ms=latency_ms,
+                prompt_tokens=run["prompt_tokens"], completion_tokens=run["completion_tokens"],
+                steps=run["steps"], tools=[c["tool"] for c in run["tool_calls"]])
+    return AgentResponse(answer=run["answer"], model=run["model"], request_id=request_id,
+                         session_id=run["session_id"], steps=run["steps"], tool_calls=run["tool_calls"],
+                         prompt_tokens=run["prompt_tokens"], completion_tokens=run["completion_tokens"],
+                         latency_ms=latency_ms, pending_approval=run.get("pending_approval"))
