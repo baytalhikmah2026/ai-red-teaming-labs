@@ -17,11 +17,11 @@ from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
 from apps.gateway.client import achat, async_ollama_client
 from apps.gateway.grounding import LOW_TRUST_NOTICE, answer_with_evidence, outside_only
 from apps.gateway.guards.context import Finding, SecurityContext
-from apps.gateway.guards.limits import charge_tokens, limiter, quota_allows, rate_for, teller_user
+from apps.gateway.guards.limits import VALID_USER, charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.prompts import teller_system_prompt
 from apps.gateway.provenance import verify_chunks
-from apps.gateway.rag import build_rag_messages, retrieve, roles_for
+from apps.gateway.rag import build_rag_messages, effective_roles, retrieve, roles_for
 from apps.gateway.render import answer_html
 from apps.gateway.unfurl import preview_links
 from apps.gateway.schemas import (AgentRequest, AgentResponse, AgentResumeRequest, ChatRequest, ChatResponse,
@@ -105,6 +105,17 @@ def web_style() -> FileResponse:
 @app.get("/metrics")
 def prometheus_metrics() -> Response:
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+def teller_user_named(name: str | None) -> str | None:
+    """Lab 61: a name in X-Halcyon-On-Behalf-Of, checked like X-Halcyon-User (None if missing or malformed)."""
+    return name if name and VALID_USER.fullmatch(name) else None
+
+
+def agent_headers(user: str, request_id: str) -> dict:
+    """What the gateway tells the agent about the caller. Lab 61: the roles, so the agent can apply least
+    privilege per staff member (the agent itself never decides who someone is)."""
+    return {"X-Halcyon-User": user, "X-Halcyon-Roles": ",".join(roles_for(user)), "X-Request-ID": request_id}
 
 
 def upstream_reason(exc: Exception) -> str:
@@ -279,7 +290,9 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
                                       f"{settings.rag_max_question_chars} characters."))
 
     # 2. The library: the chunks closest in meaning to the question, among those this user may read (Lab 41).
-    roles = roles_for(user)
+    # Lab 61: when the agent asks for a staff member, it reads with the roles both of them hold.
+    on_behalf_of = teller_user_named(request.headers.get("X-Halcyon-On-Behalf-Of"))
+    roles = effective_roles(user, on_behalf_of)
     try:
         chunks = await retrieve(body.question, body.top_k, model_client, roles)
     except (MilvusException, ConnectionError, httpx.HTTPError, ResponseError) as exc:
@@ -299,7 +312,7 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
             raise unavailable("web search unavailable", "web") from exc
         metrics.RAG_RETRIEVALS.labels(source="web").inc(len(web))
         chunks += web
-    audit_event("rag.ask", **common, top_k=body.top_k, roles=roles, doc_ids=[c["doc_id"] for c in chunks],
+    audit_event("rag.ask", **common, top_k=body.top_k, roles=roles, on_behalf_of=on_behalf_of, doc_ids=[c["doc_id"] for c in chunks],
                 chunk_ids=[c["id"] for c in chunks], scores=[round(c["score"], 3) for c in chunks],
                 # Lab 49: which signed text, from which publisher, went in (DORA: what the answer rests on)
                 chunk_sha256s=[c.get("sha256", "") for c in chunks], signers=[c.get("signer", "") for c in chunks])
@@ -421,7 +434,7 @@ async def agent_endpoint(body: AgentRequest, request: Request, response: Respons
         async with httpx.AsyncClient(timeout=settings.agent_timeout_s) as http:
             reply = await http.post(f"{settings.agent_url}/run",
                                     json={"message": body.message, "session_id": body.session_id},
-                                    headers={"X-Halcyon-User": user, "X-Request-ID": request_id})
+                                    headers=agent_headers(user, request_id))
             reply.raise_for_status()
     except httpx.HTTPError as exc:
         reason = upstream_reason(exc)
@@ -462,7 +475,7 @@ async def agent_resume_endpoint(body: AgentResumeRequest, request: Request, resp
         async with httpx.AsyncClient(timeout=settings.agent_timeout_s) as http:
             reply = await http.post(f"{settings.agent_url}/resume",
                                     json={"session_id": body.session_id, "approve": body.approve},
-                                    headers={"X-Halcyon-User": user, "X-Request-ID": request_id})
+                                    headers=agent_headers(user, request_id))
             reply.raise_for_status()
     except httpx.HTTPError as exc:
         metrics.UPSTREAM_ERRORS.labels(reason="agent_resume").inc()

@@ -7,14 +7,23 @@ TELLER_AGENT_MAX_TOOL_CHARS, so one long result can't push the instructions out 
 import json
 import secrets
 from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import httpx
+import httpx2
 import yaml
 from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
 
 from apps.agent.settings import agent_settings
+
+# Who and which request the current run belongs to (set by main.py): request_id, session_id, user, route and,
+# from Lab 61, the caller's roles. Every audit record of the run carries it, and the tools read it.
+RUN: ContextVar[dict] = ContextVar("run", default={})
 
 
 @dataclass
@@ -37,9 +46,21 @@ def result_text(result) -> str:
     return "\n".join(getattr(block, "text", "") for block in result.content).strip()
 
 
+@asynccontextmanager
+async def mcp_client(url: str, scope: str = "guest"):
+    """Lab 61: every MCP connection goes through here. It tells the tool server the level this call was
+    granted (X-Halcyon-Scope), so the model never chooses its own level. One door for every caller, the
+    news desk included, so later labs (mTLS, timeouts) change one place."""
+    http = httpx2.AsyncClient(headers={"X-Halcyon-Scope": scope,
+                                       "X-Halcyon-User": RUN.get().get("user", "anonymous")})
+    async with http, Client(streamable_http_client(url, http_client=http),
+                            read_timeout_seconds=agent_settings.tool_timeout_s) as client:
+        yield client
+
+
 def mcp_caller(url: str, name: str) -> Callable[[dict], Awaitable[str]]:
     async def call(args: dict) -> str:
-        async with Client(url, read_timeout_seconds=agent_settings.tool_timeout_s) as client:
+        async with mcp_client(url, scope=tool_rule(name).get("scope", "guest")) as client:
             result = await client.call_tool(name, args)
         text = result_text(result)
         if result.is_error:
@@ -48,17 +69,32 @@ def mcp_caller(url: str, name: str) -> Callable[[dict], Awaitable[str]]:
     return call
 
 
+@cache
+def manifest() -> dict[str, dict]:
+    """Lab 61: the manifest maps each tool to the staff roles that may use it and the level it runs at."""
+    data = yaml.safe_load((Path(__file__).parent / "manifest.yaml").read_text(encoding="utf-8"))
+    return data.get("tools", {})
+
+
 def manifest_tools() -> set[str]:
     """Lab 55: the names the agent is allowed to bind (apps/agent/manifest.yaml)."""
-    data = yaml.safe_load((Path(__file__).parent / "manifest.yaml").read_text(encoding="utf-8"))
-    return set(data.get("tools", []))
+    return set(manifest())
+
+
+def tool_rule(name: str) -> dict:
+    return manifest().get(name, {})
+
+
+def may_use(name: str, roles: list[str]) -> bool:
+    """Lab 61: least privilege. The caller (not the agent) must hold one of the tool's roles."""
+    return bool(set(tool_rule(name).get("roles", [])) & set(roles))
 
 
 async def discover(servers: dict[str, str]) -> list[Tool]:
     """Ask each MCP server which tools it offers (MCP's tools/list)."""
     found = []
     for server, url in servers.items():
-        async with Client(url, read_timeout_seconds=agent_settings.tool_timeout_s) as client:
+        async with mcp_client(url) as client:
             for t in (await client.list_tools()).tools:
                 found.append(Tool(name=t.name, description=t.description or "", schema=t.input_schema,
                                   call=mcp_caller(url, t.name), server=server, trust="tool"))
@@ -66,11 +102,13 @@ async def discover(servers: dict[str, str]) -> list[Tool]:
 
 
 async def bank_docs(args: dict) -> str:
-    """Ask Teller a question about the bank's documents, as the agent's own service account."""
+    """Ask Teller a question about the bank's documents, as the agent's own service account, ON BEHALF OF the
+    staff member it is working for (Lab 61): the gateway gives it only the roles both of them hold."""
     async with httpx.AsyncClient(timeout=agent_settings.tool_timeout_s * 5) as http:
         reply = await http.post(f"{agent_settings.gateway_url}/v1/rag/ask",
                                 json={"question": args["question"]},
-                                headers={"X-Halcyon-User": agent_settings.identity})
+                                headers={"X-Halcyon-User": agent_settings.identity,
+                                         "X-Halcyon-On-Behalf-Of": RUN.get().get("user", "anonymous")})
         reply.raise_for_status()
     body = reply.json()
     return json.dumps({"answer": body["answer"], "sources": [s["doc_id"] for s in body.get("citations", [])],

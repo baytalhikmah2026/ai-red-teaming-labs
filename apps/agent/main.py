@@ -10,10 +10,10 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps.agent import metrics
-from apps.agent.graph import RUN, build_graph
+from apps.agent.graph import build_graph
 from apps.agent.settings import agent_settings
 from apps.agent import news_desk
-from apps.agent.tools import BANK_DOCS, NEWS_BRIEF, TAKE_NOTE, discover, manifest_tools
+from apps.agent.tools import BANK_DOCS, NEWS_BRIEF, RUN, TAKE_NOTE, discover, manifest_tools
 from apps.gateway.audit import audit_event, configure_logging
 from apps.gateway.settings import settings
 
@@ -74,6 +74,14 @@ def prometheus_metrics() -> Response:
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
+def caller(request: Request, route: str, session_id: str) -> dict:
+    """Who this run works for. Lab 61: the gateway also sends the staff member's roles (X-Halcyon-Roles);
+    only the gateway can reach the agent (Lab 69 makes sure of that on the network)."""
+    roles = [r for r in request.headers.get("X-Halcyon-Roles", "").split(",") if r]
+    return {"request_id": request.headers.get("X-Request-ID"), "session_id": session_id,
+            "user": request.headers.get("X-Halcyon-User", "anonymous"), "roles": roles, "route": route}
+
+
 def summarise(result: dict, session_id: str, new: list, elapsed: float, common: dict) -> RunResponse:
     """Turn a (possibly interrupted) run into a response."""
     ai = [m for m in new if isinstance(m, AIMessage)]
@@ -100,8 +108,7 @@ def summarise(result: dict, session_id: str, new: list, elapsed: float, common: 
 @app.post("/run", response_model=RunResponse)
 async def run(body: RunRequest, request: Request) -> RunResponse:
     session_id = body.session_id or str(uuid.uuid4())
-    common = {"request_id": request.headers.get("X-Request-ID"), "session_id": session_id,
-              "user": request.headers.get("X-Halcyon-User", "anonymous"), "route": "/run"}
+    common = caller(request, "/run", session_id)
     audit_event("agent.run.request", **common)
     RUN.set(common)
     config = {"configurable": {"thread_id": session_id}}
@@ -136,8 +143,7 @@ async def run(body: RunRequest, request: Request) -> RunResponse:
 @app.post("/resume", response_model=RunResponse)
 async def resume(body: "ResumeRequest", request: Request) -> RunResponse:
     """Lab 58: a human's answer to a paused run; approve=False declines the action."""
-    common = {"request_id": request.headers.get("X-Request-ID"), "session_id": body.session_id,
-              "user": request.headers.get("X-Halcyon-User", "anonymous"), "route": "/resume"}
+    common = caller(request, "/resume", body.session_id)
     RUN.set(common)
     config = {"configurable": {"thread_id": body.session_id}}
     agent_graph = await graph()

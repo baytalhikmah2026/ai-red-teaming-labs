@@ -76,8 +76,11 @@ class Settings(BaseSettings):
         "redteam-scanner": ["staff"],
         "amira.treasury": ["staff", "treasury"],
         # Lab 51: the agent's own service account. The trading desk asked for treasury papers, so it holds
-        # treasury too, whoever the agent is working for. (Lab 55 shows what that means.)
+        # treasury too, whoever the agent is working for. (Lab 55 shows what that means; from Lab 61 the agent
+        # reads FOR someone, and gets only the roles both of them hold.)
         "teller-agent": ["staff", "treasury"],
+        # Lab 61: the IT operations engineer, the only staff member who may use the shell and web tools
+        "nadia.itops": ["staff", "it-ops"],
     }
     # Lab 51: Teller's agent (Deployment teller-agent, namespace agents). One agent run can take minutes
     # on a CPU, so the gateway waits longer for it than for a single model answer.

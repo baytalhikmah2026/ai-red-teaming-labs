@@ -52,6 +52,16 @@ def roles_for(user: str) -> list[str]:
     return settings.user_roles.get(user, ["public"])
 
 
+def effective_roles(user: str, on_behalf_of: str | None) -> list[str]:
+    """Lab 61: a service account working FOR a staff member gets only the roles both of them hold, so the
+    agent can never read more for someone than that person could read themselves (no confused deputy)."""
+    roles = roles_for(user)
+    if on_behalf_of and user in settings.service_accounts:
+        allowed = set(roles_for(on_behalf_of))
+        roles = [r for r in roles if r in allowed] or ["public"]
+    return roles
+
+
 async def retrieve(question: str, top_k: int, client: AsyncClient, roles: list[str]) -> list[dict]:
     [vector] = await embed([question], QUERY, client)
     start = time.perf_counter()

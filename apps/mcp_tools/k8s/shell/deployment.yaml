@@ -14,7 +14,10 @@ spec:
       labels:
         app.kubernetes.io/name: shell
     spec:
-      serviceAccountName: shell-tool  # its token is mounted, on purpose (Lab 60)
+      serviceAccountName: shell-tool
+      # Lab 61: no token in the Pod. The shell has no business talking to the cluster API (Lab 66 gives it
+      # one narrow job there, with its own small role).
+      automountServiceAccountToken: false
       containers:
         - name: mcp
           image: halcyon/mcp-tools

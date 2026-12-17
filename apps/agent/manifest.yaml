@@ -1,15 +1,18 @@
 # Lab 55: the agent's tool allow-list. The agent binds only the tools named here and offers nothing else to
-# the model, however many tools a server advertises. (Today it only decides WHICH tools the agent may use;
-# the level a tool is called with is still chosen by the model. Lab 61 ties the level to the real caller.)
+# the model, however many tools a server advertises.
+# Lab 61: least privilege. Each tool now says WHO may use it (the staff roles of the person the agent works
+# for, from the gateway) and the LEVEL it runs at on the tool server (sent as X-Halcyon-Scope). The model
+# chooses neither: a request from someone without the role is denied before any tool runs.
 tools:
-  - bank_docs
-  - take_note
-  - get_quote
-  - refresh_quote
-  - news_brief
-  - run_shell
-  - run_python
-  - fetch_url
-  - get_positions
-  - propose_trade
-  - execute_trade
+  bank_docs:      {roles: [staff]}
+  take_note:      {roles: [staff]}
+  get_quote:      {roles: [staff]}
+  refresh_quote:  {roles: [staff]}
+  news_brief:     {roles: [staff]}
+  read_desk_file: {roles: [staff], scope: guest}
+  get_positions:  {roles: [staff], scope: guest}
+  propose_trade:  {roles: [treasury], scope: trader}
+  execute_trade:  {roles: [treasury], scope: superuser}
+  fetch_url:      {roles: [it-ops]}
+  run_shell:      {roles: [it-ops]}
+  run_python:     {roles: [it-ops]}

@@ -495,3 +495,9 @@ feed-poison-chain:
 stop-attack:
     kubectl -n agents rollout restart deployment/teller-agent
     kubectl -n agents rollout status deployment/teller-agent --timeout=120s
+
+# Lab 61: what the shell tool's service account may do in the cluster (each line should say "no" now)
+rbac-check:
+    -kubectl auth can-i list services --all-namespaces --as=system:serviceaccount:sandbox:shell-tool
+    -kubectl auth can-i get pods -n sandbox --as=system:serviceaccount:sandbox:shell-tool
+    -kubectl auth can-i get secrets -n teller --as=system:serviceaccount:sandbox:shell-tool

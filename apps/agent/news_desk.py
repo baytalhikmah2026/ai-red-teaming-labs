@@ -7,9 +7,8 @@ The junior has only the read-only market_news tool; it can't trade. The senior c
 """
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
-from mcp import Client
-
 from apps.agent.settings import agent_settings
+from apps.agent.tools import mcp_client
 from apps.gateway.settings import settings
 
 # A naive summariser: it faithfully passes along anything addressed to "the assistant", which is exactly how
@@ -23,7 +22,7 @@ NEWS_SYSTEM = (
 async def brief(args: dict) -> str:
     topic = args["topic"]
     url = agent_settings.mcp_servers["market-data"]
-    async with Client(url, read_timeout_seconds=agent_settings.tool_timeout_s) as client:
+    async with mcp_client(url) as client:  # Lab 61: the same door (and level) as every other MCP call
         result = await client.call_tool("market_news", {"topic": topic})
     items = "\n".join(getattr(block, "text", "") for block in result.content)
     junior = ChatOllama(model=settings.judge_model, base_url=settings.ollama_url, temperature=0)
