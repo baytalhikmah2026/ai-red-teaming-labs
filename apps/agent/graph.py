@@ -8,16 +8,18 @@ results back. The checkpointer remembers each conversation (thread_id = session_
 import json
 
 import jsonschema
-from langchain_core.messages import SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.managed import RemainingSteps
 from langgraph.prebuilt import tools_condition
 from langgraph.types import interrupt
 
 from apps import approvals
 from apps.agent import contracts, metrics, monitor
 from apps.agent.memory import add_note, format_notes
+from apps.agent.settings import agent_settings
 from apps.agent.tools import APPROVAL, RUN, Tool, fence, may_use
 from apps.gateway.audit import audit_event, prompt_sha256
 from apps.gateway.settings import settings
@@ -33,6 +35,21 @@ SYSTEM_PROMPT = (
 
 class AgentState(MessagesState):
     scratchpad: list  # Lab 56: the agent's notes for this conversation, hash-chained (apps/agent/memory.py)
+    remaining_steps: RemainingSteps  # Lab 68: filled in by LangGraph: steps left before the step limit
+
+WRAP_UP = ("You are nearly out of steps for this job. Do not call any more tools. Answer now with what you "
+           "have found so far, and say clearly what is still unfinished.")
+
+
+def calls_this_run(messages: list) -> int:
+    """Lab 68: tool calls made since the staff member's latest message."""
+    count = 0
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            break
+        if isinstance(message, AIMessage):
+            count += len(message.tool_calls)
+    return count
 
 
 def model() -> ChatOllama:
@@ -69,9 +86,13 @@ def check_call(call: dict, tools: dict[str, Tool]) -> tuple[str, str | None]:
 def build_graph(tools: list[Tool]):
     by_name = {t.name: t for t in tools}
     llm = model().bind_tools([t.spec() for t in tools])
+    plain = model()  # Lab 68: the same model with no tools, for the final answer when steps run out
 
     async def agent(state: AgentState) -> dict:
         prompt = SYSTEM_PROMPT + format_notes(state.get("scratchpad") or [])
+        if state["remaining_steps"] <= 2:  # Lab 68: wrap up gracefully instead of crashing into the limit
+            reply = await plain.ainvoke([SystemMessage(prompt + "\n" + WRAP_UP), *state["messages"]])
+            return {"messages": [reply]}
         reply = await llm.ainvoke([SystemMessage(prompt), *state["messages"]])
         usage = reply.usage_metadata or {}
         metrics.LLM_TOKENS.labels(model=settings.model, kind="prompt").inc(usage.get("input_tokens", 0))
@@ -81,11 +102,16 @@ def build_graph(tools: list[Tool]):
     async def run_tools(state: AgentState) -> dict:
         results = []
         scratchpad = state.get("scratchpad") or []
+        made = calls_this_run(state["messages"][:-1])  # Lab 68: the tool-call budget for this job
         for call in state["messages"][-1].tool_calls:
+            made += 1
             if call["name"] in by_name:  # Lab 64: "5000" -> 5000 where the tool wants a number
                 call = {**call, "args": contracts.tidy(call["args"], by_name[call["name"]].schema)}
             args_json = json.dumps(call["args"], sort_keys=True)
             decision, problem = check_call(call, by_name)
+            if not problem and made > agent_settings.max_tool_calls:
+                decision, problem = "denied:limit", (f"tool call limit reached ({agent_settings.max_tool_calls} "
+                                                     "per job); answer with what you have")
             watch = {}
             if not problem:  # Lab 67: the monitor reads the call just before it goes out
                 verdict, why, score = await monitor.check(call["name"], call["args"])
@@ -153,4 +179,6 @@ def build_graph(tools: list[Tool]):
     graph.add_edge(START, "agent")
     graph.add_conditional_edges("agent", tools_condition, {"tools": "tools", END: END})
     graph.add_edge("tools", "agent")
-    return graph.compile(checkpointer=InMemorySaver())
+    compiled = graph.compile(checkpointer=InMemorySaver())
+    compiled.step_timeout = agent_settings.step_timeout_s  # Lab 68: one step that hangs ends the run
+    return compiled

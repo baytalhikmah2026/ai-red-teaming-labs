@@ -27,6 +27,8 @@ from apps.agent.settings import agent_settings
 RUN: ContextVar[dict] = ContextVar("run", default={})
 # Lab 65: a human's signed approval for the call being made right now (sent to the tool server, never the model)
 APPROVAL: ContextVar[str | None] = ContextVar("approval", default=None)
+# Lab 68: how many agents deep we are (0 = Teller's agent, 1 = a sub-agent it called, such as the news desk)
+DEPTH: ContextVar[int] = ContextVar("depth", default=0)
 
 
 @dataclass
@@ -68,7 +70,9 @@ async def mcp_client(url: str, scope: str = "guest"):
     headers = {"X-Halcyon-Scope": scope, "X-Halcyon-User": RUN.get().get("user", "anonymous")}
     if APPROVAL.get():  # Lab 65: the tool server checks the signed approval again for itself
         headers["X-Halcyon-Approval"] = APPROVAL.get()
-    http = httpx2.AsyncClient(verify=tls_context(), headers=headers)
+    # Lab 68: give up quickly on a server that doesn't answer, and on a tool that runs too long
+    timeout = httpx2.Timeout(agent_settings.tool_timeout_s, connect=agent_settings.connect_timeout_s)
+    http = httpx2.AsyncClient(verify=tls_context(), headers=headers, timeout=timeout)
     async with http, Client(streamable_http_client(url, http_client=http),
                             read_timeout_seconds=agent_settings.tool_timeout_s) as client:
         yield client

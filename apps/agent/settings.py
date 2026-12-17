@@ -19,9 +19,17 @@ class AgentSettings(BaseSettings):
     tls_dir: str = "/etc/halcyon/mtls"
     # The most characters of one tool result the model gets to read (the context window is only 4096 tokens)
     max_tool_chars: int = 1500
-    # LangGraph's step limit for one run. 0 = LangGraph's own default (10007 steps): no limit of our own yet.
-    recursion_limit: int = 0
-    tool_timeout_s: float = 60.0
+    # LangGraph's step limit for one run (0 = LangGraph's own default of 10007, i.e. no limit of our own).
+    # Lab 68: 12 steps, about five rounds of tools, plenty for a desk job and a hard stop for a loop.
+    recursion_limit: int = 12
+    # Lab 68: the clock. A whole run, one step (a model answer or one round of tools), one tool call.
+    run_timeout_s: float = 150.0
+    step_timeout_s: float = 90.0
+    tool_timeout_s: float = 45.0
+    connect_timeout_s: float = 5.0
+    # Lab 68: the most tool calls one run may make, and how deep agents may call other agents (Lab 57's junior)
+    max_tool_calls: int = 8
+    max_depth: int = 1
     # Lab 67: the tool-call monitor's levels (cosine similarity of the arguments to a known bad intent, 0 to 1),
     # tuned on attack and everyday calls with `just monitor-check` (Lab 23's 0.85/0.75 were for whole messages)
     monitor_block: float = 0.80

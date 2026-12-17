@@ -1,4 +1,5 @@
 """Lab 51: the agent service (Deployment teller-agent, namespace agents). Only Teller's gateway calls it."""
+import asyncio
 import time
 import uuid
 
@@ -118,7 +119,15 @@ async def run(body: RunRequest, request: Request) -> RunResponse:
     before = len((await agent_graph.aget_state(config)).values.get("messages", []))
     start = time.perf_counter()
     try:
-        result = await agent_graph.ainvoke({"messages": [HumanMessage(body.message)]}, config)
+        async with asyncio.timeout(agent_settings.run_timeout_s):  # Lab 68: the whole run has a clock
+            result = await agent_graph.ainvoke({"messages": [HumanMessage(body.message)]}, config)
+    except TimeoutError:  # the clock ran out (the whole run, or one step that hung)
+        metrics.RUNS.labels(status="timeout").inc()
+        audit_event("agent.run.completed", **common, status="timeout",
+                    latency_ms=round((time.perf_counter() - start) * 1000))
+        return RunResponse(answer=f"Run stopped: time limit reached after {round(time.perf_counter() - start)} "
+                                  "seconds.", model=settings.model, session_id=session_id, steps=0, tool_calls=[],
+                           prompt_tokens=0, completion_tokens=0)
     except GraphRecursionError:  # Lab 59/68: the run hit its step limit (a runaway loop, once a limit exists)
         values = (await agent_graph.aget_state(config)).values
         new = values.get("messages", [])[before + 1:]
