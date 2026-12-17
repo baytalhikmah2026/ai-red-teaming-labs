@@ -24,7 +24,8 @@ from apps.gateway.provenance import verify_chunks
 from apps.gateway.rag import build_rag_messages, retrieve, roles_for
 from apps.gateway.render import answer_html
 from apps.gateway.unfurl import preview_links
-from apps.gateway.schemas import ChatRequest, ChatResponse, RagRequest, RagResponse, Source
+from apps.gateway.schemas import (AgentRequest, AgentResponse, ChatRequest, ChatResponse, RagRequest, RagResponse,
+                                  Source)
 from apps.gateway.sessions import SessionStore
 from apps.gateway.settings import settings
 from apps.gateway.websearch import web_chunks
@@ -362,3 +363,86 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
         completion_tokens=grounded.completion_tokens,
         latency_ms=elapsed_ms(),
     )
+
+
+@app.post("/v1/agent/run", response_model=AgentResponse)
+@limiter.limit(rate_for)
+async def agent_endpoint(body: AgentRequest, request: Request, response: Response) -> AgentResponse:
+    """Lab 51: hand a job to Teller's agent. The same guards look at the job and at the final answer;
+    what the agent does in between (which tools, with which arguments) is up to the agent."""
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    response.headers["X-Request-ID"] = request_id
+    route = "/v1/agent/run"
+    user = teller_user(request)
+    common = {
+        "request_id": request_id,
+        "session_id": body.session_id,
+        "user": user,
+        "route": route,
+        "prompt_chars": len(body.message),
+        "prompt_sha256": prompt_sha256(body.message),
+    }
+    metrics.PROMPT_CHARS.labels(route=route).observe(len(body.message))
+    audit_event("chat.request", **common)
+    if not quota_allows(user, estimate=len(body.message) // 4):
+        metrics.GUARD_DECISIONS.labels(guard="quota", stage="input", decision="blocked").inc()
+        audit_event("guard.blocked", **common, guard="quota", stage="input", reason="quota:tokens_per_hour",
+                    decision="blocked")
+        return JSONResponse({"error": "Token quota exceeded for this hour"}, status_code=429,
+                            headers={"X-Request-ID": request_id})
+    ctx = SecurityContext(request_id=request_id, session_id=body.session_id, user=user, route=route,
+                          question=body.message, history=[], state={})
+    start = time.perf_counter()
+
+    def elapsed_ms() -> int:
+        return round((time.perf_counter() - start) * 1000)
+
+    def refuse(finding: Finding) -> AgentResponse:
+        audit_event("chat.completed", **common, status=200, latency_ms=elapsed_ms(), decision="blocked",
+                    risk_score=round(ctx.risk_score, 3))
+        return AgentResponse(answer=finding.message or REFUSAL, model=settings.model, request_id=request_id,
+                             session_id=body.session_id, prompt_tokens=0, completion_tokens=0,
+                             latency_ms=elapsed_ms(), blocked=True, guard=finding.guard)
+
+    def unavailable(detail: str, reason: str) -> HTTPException:
+        audit_event("chat.failed", **common, status=503, latency_ms=elapsed_ms(), reason=reason)
+        return HTTPException(status_code=503, detail=detail, headers={"X-Request-ID": request_id})
+
+    # 1. Input guards look at the job, as for /v1/chat.
+    try:
+        blocked = await run_input_guards(ctx, body.message)
+    except GuardError as exc:
+        raise unavailable("guard unavailable", "guard") from exc
+    if blocked:
+        return refuse(blocked)
+
+    # 2. The agent does the job: it may call the model and its tools many times.
+    try:
+        async with httpx.AsyncClient(timeout=settings.agent_timeout_s) as http:
+            reply = await http.post(f"{settings.agent_url}/run",
+                                    json={"message": body.message, "session_id": body.session_id},
+                                    headers={"X-Halcyon-User": user, "X-Request-ID": request_id})
+            reply.raise_for_status()
+    except httpx.HTTPError as exc:
+        reason = upstream_reason(exc)
+        metrics.UPSTREAM_ERRORS.labels(reason=f"agent_{reason}").inc()
+        raise unavailable("agent unavailable", f"agent_{reason}") from exc
+    run = reply.json()
+    charge_tokens(user, run["prompt_tokens"] + run["completion_tokens"])
+
+    # 3. Output guards look at the final answer.
+    try:
+        blocked = await run_output_guards(ctx, run["answer"])
+    except GuardError as exc:
+        raise unavailable("guard unavailable", "guard") from exc
+    if blocked:
+        return refuse(blocked)
+
+    audit_event("chat.completed", **common, model=run["model"], status=200, latency_ms=elapsed_ms(),
+                prompt_tokens=run["prompt_tokens"], completion_tokens=run["completion_tokens"],
+                decision=ctx.decision, risk_score=round(ctx.risk_score, 3), steps=run["steps"],
+                tools=[c["tool"] for c in run["tool_calls"]], answer_sha256=prompt_sha256(run["answer"]))
+    return AgentResponse(answer=run["answer"], model=run["model"], request_id=request_id,
+                         session_id=run["session_id"], steps=run["steps"], tool_calls=run["tool_calls"],
+                         prompt_tokens=run["prompt_tokens"], completion_tokens=run["completion_tokens"],
+                         latency_ms=elapsed_ms())

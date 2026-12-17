@@ -1,0 +1,24 @@
+# Lab 51: Teller's agent may call Ollama too. Only the agent's own Pods, not every Pod in namespace agents:
+# the MCP servers next to it never talk to the model.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-agent
+  namespace: models
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ollama
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: teller-agent
+      ports:
+        - protocol: TCP
+          port: 11434

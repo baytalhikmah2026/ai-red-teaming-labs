@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teller-agent
+  labels:
+    app.kubernetes.io/name: teller-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: teller-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: teller-agent
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: agent
+          image: halcyon/agent
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: TELLER_OLLAMA_URL
+              value: "http://ollama.models.svc.cluster.local:11434"
+            - name: TELLER_SERVICE_NAME  # the name on the agent's audit records
+              value: teller-agent
+            - name: TELLER_AGENT_MCP_SERVERS
+              value: '{"market-data": "http://market-data.agents.svc.cluster.local/mcp"}'
+          volumeMounts:
+            - name: audit-key
+              mountPath: /etc/teller/audit
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+      volumes:
+        - name: audit-key  # the same key as the gateway's, copied into this namespace (just agent-audit-key)
+          secret:
+            secretName: teller-audit-key
+            optional: true

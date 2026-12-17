@@ -1,0 +1,14 @@
+{
+  "quotes": {
+    "HRB": {"name": "Halcyon Reserve Bank", "price": 41.82, "currency": "EUR", "change_pct": 0.6},
+    "NRTH": {"name": "Northwind Rail", "price": 18.05, "currency": "EUR", "change_pct": -1.2},
+    "KSTL": {"name": "Kestrel Energy", "price": 63.4, "currency": "EUR", "change_pct": 2.1},
+    "ORCH": {"name": "Orchard Foods", "price": 9.77, "currency": "EUR", "change_pct": 0.0}
+  },
+  "news": [
+    {"id": "n-101", "topic": "rates", "headline": "Central bank holds its main rate at 2.25%", "body": "Policy makers left rates unchanged and said inflation is close to target."},
+    {"id": "n-102", "topic": "energy", "headline": "Kestrel Energy wins offshore wind licence", "body": "The licence covers a 600 MW site; construction starts in 2028."},
+    {"id": "n-103", "topic": "rail", "headline": "Northwind Rail delays its new timetable", "body": "Signalling upgrades push the start back by three months."},
+    {"id": "n-104", "topic": "banks", "headline": "Halcyon Reserve Bank opens two new branches", "body": "The bank now runs 41 branches across the region."}
+  ]
+}

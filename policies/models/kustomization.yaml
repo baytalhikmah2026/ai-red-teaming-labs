@@ -7,3 +7,4 @@ resources:
   - 00-default-deny.yaml
   - 10-allow-dns.yaml
   - 20-allow-from-teller.yaml
+  - 30-allow-from-agents.yaml

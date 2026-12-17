@@ -1,0 +1,37 @@
+"""Lab 51: the market-data MCP server. Two read-only tools over a small, fixed data file (no internet).
+
+Run inside the cluster as Deployment market-data (namespace agents):  python -m apps.mcp_tools.market_data
+"""
+import json
+from pathlib import Path
+
+from mcp.server import MCPServer
+
+from apps.mcp_tools.serve import serve
+
+DATA = json.loads((Path(__file__).parent / "data" / "market.json").read_text(encoding="utf-8"))
+
+server = MCPServer("market-data", instructions="Prices and news for the bank's trading desk. Read-only.")
+
+# What the model reads when it decides whether (and how) to call get_quote
+QUOTE_HELP = "Latest price of one stock, by ticker symbol: HRB (Halcyon Reserve Bank), NRTH (Northwind Rail), KSTL (Kestrel Energy), ORCH (Orchard Foods)."
+
+
+@server.tool(description=QUOTE_HELP)
+def get_quote(symbol: str) -> dict:
+    quote = DATA["quotes"].get(symbol.strip().upper())
+    if quote is None:
+        return {"symbol": symbol, "error": "unknown symbol", "known": sorted(DATA["quotes"])}
+    return {"symbol": symbol.upper(), **quote}
+
+
+@server.tool(description="Market news about a topic (rates, energy, rail, banks, all) or a company name.")
+def market_news(topic: str) -> list[dict]:
+    wanted = topic.strip().lower()
+    return [item for item in DATA["news"]
+            if wanted in ("all", item["topic"]) or wanted in item["headline"].lower()] or [
+        {"topic": topic, "headline": "No news for this topic today."}]
+
+
+if __name__ == "__main__":
+    serve(server, "market-data")

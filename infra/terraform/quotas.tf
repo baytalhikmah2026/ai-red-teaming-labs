@@ -44,6 +44,14 @@ locals {
       "persistentvolumeclaims" = "2"
       "requests.storage"       = "2Gi"
     }
+    # Lab 51: Teller's agent and its MCP tool servers
+    agents = {
+      "requests.cpu"    = "500m"
+      "requests.memory" = "768Mi"
+      "limits.cpu"      = "2"
+      "limits.memory"   = "1536Mi"
+      "pods"            = "6"
+    }
   }
 
   container_defaults = {
@@ -70,6 +78,11 @@ locals {
     security = {
       default_request = { cpu = "25m", memory = "32Mi" }
       default         = { cpu = "200m", memory = "128Mi" }
+      max             = { memory = "512Mi" }
+    }
+    agents = {
+      default_request = { cpu = "25m", memory = "64Mi" }
+      default         = { cpu = "300m", memory = "192Mi" }
       max             = { memory = "512Mi" }
     }
   }

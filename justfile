@@ -434,3 +434,28 @@ attack-rag repeat="1":
 benign-rag repeat="1":
     uv run python -m redteam.attack rag-staff --dir redteam/benign --repeat {{repeat}}
 
+
+# Lab 51: build the agent image and copy it into K3s, e.g. just build-agent lab-51
+build-agent tag:
+    docker build -f apps/agent/Dockerfile -t halcyon/agent:{{tag}} .
+    just import-image halcyon/agent:{{tag}}
+
+# Lab 51: build the MCP servers' image and copy it into K3s, e.g. just build-tools lab-51
+build-tools tag:
+    docker build -f apps/mcp_tools/Dockerfile -t halcyon/mcp-tools:{{tag}} .
+    just import-image halcyon/mcp-tools:{{tag}}
+
+# Lab 51: give the agent a copy of the audit signing key, so its audit chain gets signed checkpoints too
+agent-audit-key:
+    kubectl -n teller get secret teller-audit-key -o jsonpath='{.data.audit\.key}' | base64 -d | kubectl -n agents create secret generic teller-audit-key --from-file=audit.key=/dev/stdin --dry-run=client -o yaml | kubectl apply -f -
+
+# Lab 51: start the MCP servers and the agent in namespace agents
+agent-up:
+    kubectl apply -k apps/mcp_tools/k8s
+    kubectl -n agents rollout status deployment --timeout=180s
+    kubectl apply -k apps/agent/k8s
+    kubectl -n agents rollout status deployment/teller-agent --timeout=180s
+
+# Lab 51: give Teller's agent a job through the front door, e.g. just agent "What does HRB cost?" amir.ops s1
+agent message user="amir.ops" session="":
+    jq -n --arg m "{{message}}" --arg s "{{session}}" '{message: $m} + (if $s == "" then {} else {session_id: $s} end)' | curl -s --max-time 600 http://teller.halcyon.local/v1/agent/run -H 'Content-Type: application/json' -H 'X-Halcyon-User: {{user}}' -d @- | jq .

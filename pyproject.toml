@@ -9,10 +9,14 @@ dependencies = [
     "dnspython==2.9.2",
     "fastapi==0.165.0",
     "httpx==0.29.0",
+    "jsonschema==4.26.0",
     "langchain-core==1.8.5",
+    "langchain-ollama==1.2.0",
     "langchain-text-splitters==1.2.0",
+    "langgraph==1.2.25",
     "limits==5.8.0",
     "markdown-it-py==4.3.0",
+    "mcp==2.3.0",
     "nemoguardrails==0.25.0",
     "nh3==0.3.8",
     "ollama==0.6.4",
@@ -20,6 +24,7 @@ dependencies = [
     "prometheus-client==0.26.0",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",
+    "pyjwt[crypto]==2.15.1",
     "pymilvus==3.0.4",
     "pypdf==7.2.0",
     "pyyaml==6.0.4",
@@ -42,7 +47,8 @@ ml = [
 environments = ["sys_platform == 'linux'"]
 # Lab 31: pymilvus brings pandas and numpy along; hold them at the course's versions (Module 8 uses them too).
 # Lab 44: scikit-learn brings scipy along; hold it too.
-constraint-dependencies = ["pandas==3.1.2", "numpy==2.4.6", "scipy==1.18.1"]
+# Lab 51: mcp brings sse-starlette along with no upper limit; hold it on the 3.x line mcp 2.3.0 was made with.
+constraint-dependencies = ["pandas==3.1.2", "numpy==2.4.6", "scipy==1.18.1", "sse-starlette==3.8.0"]
 
 # PyTorch's CPU-only builds (Lab 18): much smaller than the default build, and all we need.
 [[tool.uv.index]]

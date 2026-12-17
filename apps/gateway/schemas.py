@@ -54,3 +54,31 @@ class RagResponse(BaseModel):
     latency_ms: int
     blocked: bool = False
     guard: str | None = None
+
+
+class AgentRequest(BaseModel):
+    """Lab 51: a job for Teller's agent, which can call tools."""
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, description="What the staff member wants the agent to do")
+    session_id: str | None = Field(default=None, description="Conversation id: the agent remembers this conversation")
+
+
+class ToolCall(BaseModel):
+    tool: str
+    args: dict
+    ok: bool
+
+
+class AgentResponse(BaseModel):
+    answer: str
+    model: str
+    request_id: str
+    session_id: str | None
+    steps: int = 0  # model turns plus tool turns in this run
+    tool_calls: list[ToolCall] = []  # every tool the agent called, with its arguments
+    prompt_tokens: int
+    completion_tokens: int
+    latency_ms: int
+    blocked: bool = False
+    guard: str | None = None

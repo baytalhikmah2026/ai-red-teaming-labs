@@ -37,7 +37,8 @@ class Settings(BaseSettings):
     judge_mode: str = "grey"
     judge_grey_from: float = 0.3
     # Lab 28: fair use per user (X-Halcyon-User); service accounts get a bigger share
-    service_accounts: list[str] = ["redteam-scanner"]
+    # Lab 51: teller-agent is the trading-desk agent calling the library for itself
+    service_accounts: list[str] = ["redteam-scanner", "teller-agent"]
     rate_standard: str = "10/minute"
     rate_service: str = "120/minute"
     tokens_per_hour_standard: int = 20000
@@ -74,7 +75,14 @@ class Settings(BaseSettings):
         "amir.ops": ["staff"],
         "redteam-scanner": ["staff"],
         "amira.treasury": ["staff", "treasury"],
+        # Lab 51: the agent's own service account. The trading desk asked for treasury papers, so it holds
+        # treasury too, whoever the agent is working for. (Lab 55 shows what that means.)
+        "teller-agent": ["staff", "treasury"],
     }
+    # Lab 51: Teller's agent (Deployment teller-agent, namespace agents). One agent run can take minutes
+    # on a CPU, so the gateway waits longer for it than for a single model answer.
+    agent_url: str = "http://teller-agent.agents.svc.cluster.local"
+    agent_timeout_s: float = 300.0
 
 
 settings = Settings()
