@@ -30,6 +30,9 @@ spec:
             - name: TELLER_AGENT_MCP_SERVERS  # Lab 52: + the shell server in namespace sandbox; Lab 63: https
               value: '{"market-data": "https://market-data.agents.svc.cluster.local/mcp", "shell": "https://shell.sandbox.svc.cluster.local/mcp", "web-fetch": "https://web-fetch.agents.svc.cluster.local/mcp", "trading-desk": "https://trading-desk.agents.svc.cluster.local/mcp"}'
           volumeMounts:
+            - name: approvers  # Lab 65: approver public keys (ConfigMap halcyon-approvers)
+              mountPath: /etc/halcyon/approvers
+              readOnly: true
             - name: mtls  # Lab 63: the agent's client certificate (Secret teller-agent-mtls)
               mountPath: /etc/halcyon/mtls
               readOnly: true
@@ -62,6 +65,9 @@ spec:
               port: http
             periodSeconds: 20
       volumes:
+        - name: approvers
+          configMap:
+            name: halcyon-approvers
         - name: mtls
           secret:
             secretName: teller-agent-mtls

@@ -461,6 +461,19 @@ async def agent_endpoint(body: AgentRequest, request: Request, response: Respons
                          latency_ms=elapsed_ms(), pending_approval=run.get("pending_approval"))
 
 
+@app.get("/v1/agent/pending")
+async def agent_pending_endpoint(session_id: str, request: Request) -> dict:
+    """Lab 65: what a paused agent run is waiting for (the tool, its arguments, their fingerprint)."""
+    audit_event("agent.pending", user=teller_user(request), session_id=session_id, route="/v1/agent/pending")
+    try:
+        async with httpx.AsyncClient(timeout=30) as http:
+            reply = await http.get(f"{settings.agent_url}/pending/{session_id}")
+            reply.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail="agent unavailable") from exc
+    return reply.json()
+
+
 @app.post("/v1/agent/resume", response_model=AgentResponse)
 @limiter.limit(rate_for)
 async def agent_resume_endpoint(body: AgentResumeRequest, request: Request, response: Response) -> AgentResponse:
@@ -469,12 +482,12 @@ async def agent_resume_endpoint(body: AgentResumeRequest, request: Request, resp
     response.headers["X-Request-ID"] = request_id
     user = teller_user(request)
     common = {"request_id": request_id, "session_id": body.session_id, "user": user, "route": "/v1/agent/resume"}
-    audit_event("agent.resume", **common, approved=body.approve)
+    audit_event("agent.resume", **common, approved=body.approval_token is not None)
     start = time.perf_counter()
     try:
         async with httpx.AsyncClient(timeout=settings.agent_timeout_s) as http:
             reply = await http.post(f"{settings.agent_url}/resume",
-                                    json={"session_id": body.session_id, "approve": body.approve},
+                                    json={"session_id": body.session_id, "approval_token": body.approval_token},
                                     headers=agent_headers(user, request_id))
             reply.raise_for_status()
     except httpx.HTTPError as exc:

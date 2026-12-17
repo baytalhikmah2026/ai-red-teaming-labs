@@ -534,3 +534,24 @@ mtls-certs:
 # Lab 64: does a tool call fit its contract? e.g. just contract-check propose_trade '{"symbol": "HRB", "side": "sell", "amount": 5000}'
 contract-check tool args:
     uv run python -c "import json, sys; from apps.agent.contracts import check_request; print(check_request(sys.argv[1], json.loads(sys.argv[2])) or 'fits the contract')" '{{tool}}' '{{args}}'
+
+# Lab 65: make the approver's key (private half stays in ~/.halcyon/keys) and publish the public half
+approver-key:
+    uv run python -m compliance.approve keygen
+    kubectl -n agents create configmap halcyon-approvers --from-file=approvers.yaml=compliance/approvers.yaml --dry-run=client -o yaml | kubectl apply -f -
+
+# Lab 65: what a paused agent run is waiting for, e.g. just pending s65
+pending session:
+    uv run python -m compliance.approve show {{session}}
+
+# Lab 65: look at the paused action, sign it and send the approval, e.g. just approve s65 amira.treasury
+approve session approver="amira.treasury":
+    uv run python -m compliance.approve sign {{session}} {{approver}}
+
+# Lab 65: say no to a paused action
+decline session:
+    uv run python -m compliance.approve decline {{session}}
+
+# Lab 65: try forged, misused and replayed approval tokens against the check
+forge-approval:
+    HALCYON_APPROVERS_FILE=compliance/approvers.yaml uv run python -m redteam.forge_approval

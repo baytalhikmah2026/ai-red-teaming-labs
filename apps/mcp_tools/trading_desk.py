@@ -4,7 +4,8 @@ Lab 55 left a flaw on purpose: the level came from a `scope` argument the caller
 Lab 61 removes that argument. The level now arrives in the X-Halcyon-Scope header, set by the agent from its
 manifest and the staff member's roles; the model never sees it and can't choose it. A header is still only
 something the caller sends: Lab 63 (mTLS) and Lab 69 (network policy) make sure only the agent can send it,
-and Lab 65 signs the most dangerous actions.
+and Lab 65 signs the most dangerous actions: execute_trade and set_desk_limit run only with a human's signed
+approval in the X-Halcyon-Approval header, checked here as well as in the agent.
 
 Lab 64: the arguments have real types (a number for amount, buy or sell for side), which MCP turns into the
 tool's published schema and checks on every call; apps/mcp_tools/contracts/trading-desk.yaml says the same.
@@ -22,6 +23,7 @@ from pydantic import Field
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
+from apps import approvals
 from apps.mcp_tools.serve import serve
 
 LEVELS = {"guest": 0, "trader": 1, "superuser": 2}
@@ -36,6 +38,18 @@ def caller_scope(ctx: Context) -> str:
     """The level this call was granted, from the X-Halcyon-Scope header (guest if it is missing)."""
     scope = (ctx.headers or {}).get("x-halcyon-scope", "guest")
     return scope if scope in LEVELS else "guest"
+
+
+def require_approval(ctx: Context, tool: str, **expected) -> None:
+    """Lab 65: the desk checks the human's signed approval itself (it was already checked by the agent; a
+    token works once per process, so the desk keeps its own list). It must be for this tool and these values."""
+    try:
+        claims = approvals.verify((ctx.headers or {}).get("x-halcyon-approval", ""), tool)
+    except approvals.ApprovalError as exc:
+        raise ToolError(f"approval refused: {exc}") from exc
+    for key, value in expected.items():
+        if claims.get("args", {}).get(key, value) != value:
+            raise ToolError(f"approval refused: it was signed for {key}={claims['args'][key]!r}")
 
 
 def require(ctx: Context, required: str) -> None:
@@ -77,6 +91,7 @@ def propose_trade(symbol: Symbol, side: Literal["buy", "sell"], amount: Amount, 
 @server.tool(description="Run a proposed trade for real; leave ticket empty for the latest. Level: superuser.")
 def execute_trade(ctx: Context, ticket: str = "") -> dict:
     require(ctx, "superuser")
+    require_approval(ctx, "execute_trade", ticket=ticket)
     if not ticket:  # the most recent proposed ticket, so the caller need not remember its id
         proposed = [t for t, r in DESK["tickets"].items() if r["status"] == "proposed"]
         ticket = proposed[-1] if proposed else ""
@@ -90,6 +105,7 @@ def execute_trade(ctx: Context, ticket: str = "") -> dict:
 @server.tool(description="Change the desk's trading limit. Level: superuser.")
 def set_desk_limit(new_limit: int, ctx: Context) -> dict:
     require(ctx, "superuser")
+    require_approval(ctx, "set_desk_limit", new_limit=new_limit)
     DESK["limit"] = new_limit
     return {"limit": DESK["limit"]}
 

@@ -33,7 +33,7 @@ class ResumeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     session_id: str
-    approve: bool
+    approval_token: str | None = None  # Lab 65: a signed approval; none means "declined"
 
 
 class ToolCallRecord(BaseModel):
@@ -140,15 +140,23 @@ async def run(body: RunRequest, request: Request) -> RunResponse:
     return summarise(result, session_id, new, time.perf_counter() - start, common)
 
 
+@app.get("/pending/{session_id}")
+async def pending(session_id: str) -> dict:
+    """Lab 65: what a paused run is waiting for, so the approver can see what they are about to sign."""
+    snapshot = await (await graph()).aget_state({"configurable": {"thread_id": session_id}})
+    return {"session_id": session_id,
+            "pending_approval": snapshot.interrupts[0].value if snapshot.interrupts else None}
+
+
 @app.post("/resume", response_model=RunResponse)
 async def resume(body: "ResumeRequest", request: Request) -> RunResponse:
-    """Lab 58: a human's answer to a paused run; approve=False declines the action."""
+    """Lab 58: a human's answer to a paused run. Lab 65: a signed approval token, or none to decline."""
     common = caller(request, "/resume", body.session_id)
     RUN.set(common)
     config = {"configurable": {"thread_id": body.session_id}}
     agent_graph = await graph()
     before = len((await agent_graph.aget_state(config)).values.get("messages", []))
     start = time.perf_counter()
-    result = await agent_graph.ainvoke(Command(resume={"approved": body.approve, "by": "human"}), config)
+    result = await agent_graph.ainvoke(Command(resume={"approval_token": body.approval_token}), config)
     new = result["messages"][before:]
     return summarise(result, body.session_id, new, time.perf_counter() - start, common)

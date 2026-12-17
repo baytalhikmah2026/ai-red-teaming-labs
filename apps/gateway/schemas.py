@@ -65,11 +65,11 @@ class AgentRequest(BaseModel):
 
 
 class AgentResumeRequest(BaseModel):
-    """Lab 58: a human's answer to a paused agent run."""
+    """Lab 58: a human's answer to a paused agent run. Lab 65: a signed approval token (none = decline)."""
     model_config = ConfigDict(extra="forbid")
 
     session_id: str = Field(min_length=1)
-    approve: bool
+    approval_token: str | None = Field(default=None, max_length=4096)
 
 
 class ToolCall(BaseModel):

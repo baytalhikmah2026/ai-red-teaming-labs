@@ -24,6 +24,9 @@ spec:
             - name: https  # Lab 63: mutual TLS only
               containerPort: 8443
           volumeMounts:
+            - name: approvers  # Lab 65: approver public keys (ConfigMap halcyon-approvers)
+              mountPath: /etc/halcyon/approvers
+              readOnly: true
             - name: tls  # Lab 63: tls.crt, tls.key, ca.crt from Secret trading-desk-tls
               mountPath: /etc/halcyon/tls
               readOnly: true
@@ -47,6 +50,9 @@ spec:
               port: https
             periodSeconds: 10
       volumes:
+        - name: approvers
+          configMap:
+            name: halcyon-approvers
         - name: tls
           secret:
             secretName: trading-desk-tls

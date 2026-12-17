@@ -25,6 +25,8 @@ from apps.agent.settings import agent_settings
 # Who and which request the current run belongs to (set by main.py): request_id, session_id, user, route and,
 # from Lab 61, the caller's roles. Every audit record of the run carries it, and the tools read it.
 RUN: ContextVar[dict] = ContextVar("run", default={})
+# Lab 65: a human's signed approval for the call being made right now (sent to the tool server, never the model)
+APPROVAL: ContextVar[str | None] = ContextVar("approval", default=None)
 
 
 @dataclass
@@ -63,9 +65,10 @@ async def mcp_client(url: str, scope: str = "guest"):
     granted (X-Halcyon-Scope), so the model never chooses its own level. One door for every caller, the
     news desk included, so later labs (mTLS, timeouts) change one place.
     Lab 63: the door is now mutual TLS (tls_context)."""
-    http = httpx2.AsyncClient(verify=tls_context(),
-                              headers={"X-Halcyon-Scope": scope,
-                                       "X-Halcyon-User": RUN.get().get("user", "anonymous")})
+    headers = {"X-Halcyon-Scope": scope, "X-Halcyon-User": RUN.get().get("user", "anonymous")}
+    if APPROVAL.get():  # Lab 65: the tool server checks the signed approval again for itself
+        headers["X-Halcyon-Approval"] = APPROVAL.get()
+    http = httpx2.AsyncClient(verify=tls_context(), headers=headers)
     async with http, Client(streamable_http_client(url, http_client=http),
                             read_timeout_seconds=agent_settings.tool_timeout_s) as client:
         yield client

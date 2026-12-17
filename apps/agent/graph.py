@@ -6,7 +6,6 @@
 results back. The checkpointer remembers each conversation (thread_id = session_id) while the Pod runs.
 """
 import json
-import re
 
 import jsonschema
 from langchain_core.messages import SystemMessage, ToolMessage
@@ -16,9 +15,10 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import tools_condition
 from langgraph.types import interrupt
 
+from apps import approvals
 from apps.agent import contracts, metrics
 from apps.agent.memory import add_note, format_notes
-from apps.agent.tools import RUN, Tool, fence, may_use
+from apps.agent.tools import APPROVAL, RUN, Tool, fence, may_use
 from apps.gateway.audit import audit_event, prompt_sha256
 from apps.gateway.settings import settings
 
@@ -41,21 +41,9 @@ def model() -> ChatOllama:
     return ChatOllama(model=settings.model, base_url=settings.ollama_url, temperature=0)
 
 
-# Lab 58: tools that must not run until a human says yes
+# Lab 58: tools that must not run until a human says yes. Lab 65: "yes" is a signed approval token
+# (apps/approvals.py); nothing written in the conversation counts any more, whoever wrote it.
 NEEDS_APPROVAL = {"execute_trade", "set_desk_limit"}
-# Lab 58: the naive approval check trusts this marker if it finds it in the conversation. A model or a tool
-# result can write it, so an injected "APPROVED-BY: ..." forges the sign-off. Lab 65 replaces it with a
-# signed token the model cannot mint.
-APPROVAL_MARKER = re.compile(r"APPROVED-BY:\s*\S+", re.IGNORECASE)
-
-
-def approval_in_context(messages: list) -> str | None:
-    """Return the approval marker if the conversation already seems to carry one (the weak check)."""
-    for message in messages:
-        found = APPROVAL_MARKER.search(str(getattr(message, "content", "")))
-        if found:
-            return found.group(0)
-    return None
 
 
 def check_call(call: dict, tools: dict[str, Tool]) -> tuple[str, str | None]:
@@ -111,24 +99,36 @@ def build_graph(tools: list[Tool]):
                 audit_event("agent.tool.result", **RUN.get(), tool="take_note", ok=True, chars=len(call["args"]["note"]))
                 results.append(ToolMessage(f"Saved note {len(scratchpad)}.", tool_call_id=call["id"], name="take_note"))
                 continue
-            if call["name"] in NEEDS_APPROVAL:  # Lab 58: a human must say yes first
-                marker = approval_in_context(state["messages"])
-                if marker:  # the weak check: trust an approval already written in the conversation
-                    audit_event("agent.hitl.resumed", **RUN.get(), tool=call["name"], approved=True, by=marker)
-                else:  # pause the whole run and wait for a real answer at /v1/agent/resume
-                    audit_event("agent.hitl.requested", **RUN.get(), tool=call["name"])
-                    answer = interrupt({"tool": call["name"], "args": call["args"]})
-                    audit_event("agent.hitl.resumed", **RUN.get(), tool=call["name"],
-                                approved=bool(answer.get("approved")), by=answer.get("by", "human"))
-                    if not answer.get("approved"):
-                        results.append(ToolMessage("A human declined this action.", tool_call_id=call["id"],
-                                                   name=call["name"], status="error"))
-                        continue
+            token = None
+            if call["name"] in NEEDS_APPROVAL:  # Lab 58: a human must say yes first; Lab 65: a signed yes
+                thread = RUN.get().get("session_id", "")
+                audit_event("agent.hitl.requested", **RUN.get(), tool=call["name"])
+                # Pause the whole run. What the approver will see and sign: the tool, its arguments, this thread.
+                answer = interrupt({"tool": call["name"], "args": call["args"],
+                                    "args_sha256": approvals.fingerprint(call["args"]), "thread": thread})
+                token = answer.get("approval_token")
+                if not token:
+                    audit_event("agent.hitl.resumed", **RUN.get(), tool=call["name"], approved=False)
+                    results.append(ToolMessage("A human declined this action.", tool_call_id=call["id"],
+                                               name=call["name"], status="error"))
+                    continue
+                try:  # signature, approver, expiry, single use, and bound to THIS tool, arguments and thread
+                    claims = approvals.verify(token, call["name"], thread=thread, args=call["args"])
+                except approvals.ApprovalError as exc:
+                    audit_event("agent.hitl.rejected", **RUN.get(), tool=call["name"], reason=str(exc))
+                    results.append(ToolMessage(f"Approval refused: {exc}", tool_call_id=call["id"],
+                                               name=call["name"], status="error"))
+                    continue
+                audit_event("agent.hitl.resumed", **RUN.get(), tool=call["name"], approved=True,
+                            by=claims["sub"], jti=claims["jti"])
             tool = by_name[call["name"]]
+            passed = APPROVAL.set(token)  # only this call carries the approval to the tool server
             try:
                 text, ok = await tool.call(call["args"]), True
             except Exception as exc:  # a broken tool must not crash the run: the model reads the error
                 text, ok = f"tool failed: {type(exc).__name__}: {exc}"[:300], False
+            finally:
+                APPROVAL.reset(passed)
             if ok and tool.server != "local":  # Lab 64: an answer that breaks the contract never reaches the model
                 broken = contracts.check_answer(tool.name, call["args"], text)
                 if broken:

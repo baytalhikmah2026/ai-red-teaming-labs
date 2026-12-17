@@ -1,0 +1,5 @@
+# Lab 65: approver public keys and who may approve. Safe to share; written by `just approver-key`.
+keys:
+  approver-2026: qK5lBjl7955ATvPRu8WybKziY0SJC2E8GDCLk-F-8Do
+approvers:
+- amira.treasury
