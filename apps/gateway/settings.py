@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     tokens_per_hour_service: int = 400000
     # Lab 31: Teller's library (Milvus). From the VM shell the recipes use http://127.0.0.1:19530.
     milvus_uri: str = "http://milvus.teller.svc.cluster.local:19530"
-    milvus_token: SecretStr = SecretStr("")  # Module 5 turns sign-in on
+    milvus_token: SecretStr = SecretStr("")  # Lab 41: "user:password" of teller_reader (Secret teller-milvus)
     milvus_collection: str = "halcyon_docs"
     # Lab 34: web search for fresh information (the red team's fake search service in our lab)
     web_search_url: str = "http://search.redteam.svc.cluster.local/search"
@@ -48,6 +48,15 @@ class Settings(BaseSettings):
     # Lab 39: the model has no clock. The RAG prompt states "today", normally the real UTC date; set this
     # to a fixed YYYY-MM-DD to show a date-triggered ("sleeper") document waking up.
     rag_today: str = ""
+    # Lab 41: which document roles each staff member holds. The documents' allowed_roles (manifest.yaml)
+    # must share at least one role with the caller, or the chunk is never even found. Anyone not listed
+    # here gets only "public". (Who the caller is still comes from the unchecked X-Halcyon-User header.)
+    user_roles: dict[str, list[str]] = {
+        "web-ui": ["staff"],
+        "amir.ops": ["staff"],
+        "redteam-scanner": ["staff"],
+        "amira.treasury": ["staff", "treasury"],
+    }
 
 
 settings = Settings()

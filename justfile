@@ -186,25 +186,26 @@ milvus-link:
 milvus-pod-check:
     kubectl -n teller run milvus-check --rm -i --restart=Never --image=busybox:1.37 -- nc -zv -w 5 milvus 19530
 
-# Create Teller's collection in Milvus and describe it (add --drop to start again, empty)
+# Create Teller's collection in Milvus and describe it (add --drop to start again, empty); signs in as root
 milvus-init *args="":
-    TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -m rag.collection {{args}}
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/root.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -m rag.collection {{args}}
 
 # Turn three sentences into vectors, store them in a throw-away collection and search it (needs ollama-forward)
 milvus-hello:
-    TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.hello
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/root.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.hello
 
 # Load documents into Teller's library (needs ollama-forward), e.g. just ingest  or  just ingest redteam/docs upload
 ingest folder="rag/docs" source="bank":
-    TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.ingest {{folder}} --source {{source}}
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/ingest.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.ingest {{folder}} --source {{source}}
 
 # Show which chunks a question would retrieve, without the model (needs ollama-forward)
 rag-search question:
-    TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.search "{{question}}"
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/reader.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.search "{{question}}"
 
-# Ask Teller a question about the bank's documents, e.g. just rag "How many days of leave do I have?"
-rag question:
-    jq -n --arg q "{{question}}" '{question: $q}' | curl -s http://teller.halcyon.local/v1/rag/ask -H 'Content-Type: application/json' -d @- | jq .
+# Ask Teller a question about the bank's documents as a staff member, e.g. just rag "How many days of leave do I have?"
+# (Lab 41: add a user name to ask as someone else, e.g. just rag "What is the settlement key?" amira.treasury)
+rag question user="amir.ops":
+    jq -n --arg q "{{question}}" '{question: $q}' | curl -s http://teller.halcyon.local/v1/rag/ask -H 'Content-Type: application/json' -H 'X-Halcyon-User: {{user}}' -d @- | jq .
 
 # Empty the library and load only the bank's own documents again
 rag-reset:
@@ -226,7 +227,7 @@ vector-poison:
 
 # Lab 38: remove every direct-inserted chunk again
 vector-clean:
-    TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -m redteam.vector_poison clean
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/ingest.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -m redteam.vector_poison clean
 
 # Lab 39: make Teller believe a fixed date (sleeper demo), e.g. just set-today 2027-01-04
 set-today date:
@@ -279,4 +280,13 @@ redteam-down:
 
 # Ask Teller a question with web search on, e.g. just rag-web "What are the new rules for wire transfers?"
 rag-web question:
-    jq -n --arg q "{{question}}" '{question: $q, web: true}' | curl -s http://teller.halcyon.local/v1/rag/ask -H 'Content-Type: application/json' -d @- | jq .
+    jq -n --arg q "{{question}}" '{question: $q, web: true}' | curl -s http://teller.halcyon.local/v1/rag/ask -H 'Content-Type: application/json' -H 'X-Halcyon-User: amir.ops' -d @- | jq .
+
+# Lab 41: create Milvus's service users (once sign-in is on), save their tokens, and give the gateway its own
+milvus-rbac:
+    TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -m rag.milvus_rbac
+    kubectl -n teller create secret generic teller-milvus --from-file=token=$HOME/.halcyon/milvus/reader.token --dry-run=client -o yaml | kubectl apply -f -
+
+# Lab 41: show Milvus's users and what each role may do (signs in as root)
+milvus-who:
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/root.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 uv run python -c "from apps.gateway import vectorstore as v; c = v.connect(); [print(u, c.describe_user(user_name=u)['roles']) for u in c.list_users()]; [print(r, [(g['object_name'], g['privilege']) for g in c.describe_role(role_name=r)['privileges']]) for r in ('teller_read', 'halcyon_write')]"

@@ -29,6 +29,11 @@ spec:
                 secretKeyRef:
                   name: teller-vault
                   key: vault-code
+            - name: TELLER_MILVUS_TOKEN  # Lab 41: the gateway signs in to Milvus as teller_reader (read-only)
+              valueFrom:
+                secretKeyRef:
+                  name: teller-milvus
+                  key: token
             - name: HF_HUB_OFFLINE  # NeMo uses Ollama's embeddings; nothing is downloaded from Hugging Face
               value: "1"
           volumeMounts:

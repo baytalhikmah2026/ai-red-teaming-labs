@@ -2,3 +2,8 @@
 # and a key set here wins. Module 5 adds sign-in (Lab 41) and encryption in transit (Lab 48) here.
 log:
   level: warn
+common:
+  security:
+    # Lab 41: nobody talks to Milvus without a user name and password. The factory account is
+    # root / Milvus until rag.milvus_rbac replaces its password (just milvus-rbac).
+    authorizationEnabled: true

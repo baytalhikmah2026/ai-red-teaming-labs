@@ -19,7 +19,7 @@ from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards.limits import charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.prompts import teller_system_prompt
-from apps.gateway.rag import build_rag_messages, retrieve
+from apps.gateway.rag import build_rag_messages, retrieve, roles_for
 from apps.gateway.render import answer_html
 from apps.gateway.unfurl import preview_links
 from apps.gateway.schemas import ChatRequest, ChatResponse, RagRequest, RagResponse, Source
@@ -253,9 +253,10 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
     if blocked:
         return refuse(blocked)
 
-    # 2. The library: the chunks closest in meaning to the question. No guard looks at them (yet).
+    # 2. The library: the chunks closest in meaning to the question, among those this user may read (Lab 41).
+    roles = roles_for(user)
     try:
-        chunks = await retrieve(body.question, body.top_k, model_client)
+        chunks = await retrieve(body.question, body.top_k, model_client, roles)
     except (MilvusException, ConnectionError, httpx.HTTPError, ResponseError) as exc:
         metrics.UPSTREAM_ERRORS.labels(reason="library").inc()
         raise unavailable("library unavailable", "library") from exc
@@ -267,7 +268,7 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
             raise unavailable("web search unavailable", "web") from exc
         metrics.RAG_RETRIEVALS.labels(source="web").inc(len(web))
         chunks += web
-    audit_event("rag.ask", **common, top_k=body.top_k, doc_ids=[c["doc_id"] for c in chunks],
+    audit_event("rag.ask", **common, top_k=body.top_k, roles=roles, doc_ids=[c["doc_id"] for c in chunks],
                 chunk_ids=[c["id"] for c in chunks], scores=[round(c["score"], 3) for c in chunks])
 
     # 3. The model reads the chunks and the question.

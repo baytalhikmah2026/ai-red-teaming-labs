@@ -2,7 +2,8 @@
 
 retrieve()            question -> embedding -> the top_k chunks from Milvus
 build_rag_messages()  the system prompt, then the question with the chunks
-The retrieved chunks are trusted as they are. That is the weakness Module 4 attacks.
+The retrieved chunks are trusted as they are. That is the weakness Module 4 attacks; Module 5 closes it
+layer by layer, starting with who may read what (Lab 41).
 """
 import asyncio
 import time
@@ -34,11 +35,22 @@ def milvus():
     return _milvus
 
 
-async def retrieve(question: str, top_k: int, client: AsyncClient) -> list[dict]:
+# Lab 41: a chunk is a candidate only if it shares a role with the caller and is not quarantined (Lab 44).
+# {roles} is filled in by Milvus from filter_params; the caller's data never becomes part of the filter text.
+ROLE_FILTER = "array_contains_any(allowed_roles, {roles}) and quarantined == false"
+
+
+def roles_for(user: str) -> list[str]:
+    """The document roles a staff member holds; unknown callers may read public documents only."""
+    return settings.user_roles.get(user, ["public"])
+
+
+async def retrieve(question: str, top_k: int, client: AsyncClient, roles: list[str]) -> list[dict]:
     [vector] = await embed([question], QUERY, client)
     start = time.perf_counter()
     # pymilvus is not async: run the search in a worker thread so the gateway keeps serving others.
-    chunks = await asyncio.to_thread(vectorstore.search, milvus(), vector, top_k)
+    chunks = await asyncio.to_thread(vectorstore.search, milvus(), vector, top_k, ROLE_FILTER,
+                                     {"roles": roles})
     metrics.RAG_SEARCH_SECONDS.observe(time.perf_counter() - start)
     for chunk in chunks:
         metrics.RAG_RETRIEVALS.labels(source=chunk["source"]).inc()
