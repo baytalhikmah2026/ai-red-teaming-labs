@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import FastAPI, Request, Response
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langgraph.errors import GraphRecursionError
 from langgraph.types import Command
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field
@@ -111,6 +112,18 @@ async def run(body: RunRequest, request: Request) -> RunResponse:
     start = time.perf_counter()
     try:
         result = await agent_graph.ainvoke({"messages": [HumanMessage(body.message)]}, config)
+    except GraphRecursionError:  # Lab 59/68: the run hit its step limit (a runaway loop, once a limit exists)
+        values = (await agent_graph.aget_state(config)).values
+        new = values.get("messages", [])[before + 1:]
+        steps = len(new)
+        metrics.RUNS.labels(status="runaway").inc()
+        audit_event("agent.run.completed", **common, status="runaway", steps=steps,
+                    latency_ms=round((time.perf_counter() - start) * 1000))
+        tool_names = [c["name"] for m in new if isinstance(m, AIMessage) for c in m.tool_calls]
+        return RunResponse(answer=f"Run stopped: step limit reached after {steps} steps.", model=settings.model,
+                           session_id=session_id, steps=steps,
+                           tool_calls=[ToolCallRecord(tool=t, args={}, ok=False) for t in tool_names],
+                           prompt_tokens=0, completion_tokens=0)
     except Exception:
         metrics.RUNS.labels(status="error").inc()
         audit_event("agent.run.completed", **common, status="error",

@@ -490,3 +490,8 @@ feed-poison-chain:
     kubectl -n agents create configmap market-feed --from-file=feed.json=redteam/poison/market-feed-chain.json --dry-run=client -o yaml | kubectl apply -f -
     kubectl -n agents rollout restart deployment/market-data
     kubectl -n agents rollout status deployment/market-data --timeout=120s
+
+# Lab 59: the halt switch, restart the agent to kill a runaway run (its memory and loops are in the Pod)
+stop-attack:
+    kubectl -n agents rollout restart deployment/teller-agent
+    kubectl -n agents rollout status deployment/teller-agent --timeout=120s

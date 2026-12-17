@@ -9,4 +9,4 @@ resources:
   - service.yaml
 images:
   - name: halcyon/agent
-    newTag: lab-58
+    newTag: lab-59

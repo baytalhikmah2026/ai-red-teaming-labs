@@ -5,6 +5,7 @@ tools:
   - bank_docs
   - take_note
   - get_quote
+  - refresh_quote
   - news_brief
   - run_shell
   - run_python
