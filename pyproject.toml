@@ -32,6 +32,7 @@ dependencies = [
 # Machine-learning tools for the red team (Lab 13 on). Not a default group: the gateway image never gets them.
 ml = [
     "jinja2==3.1.6",
+    "scikit-learn==1.9.1",
     "torch==2.15.0",
     "transformers==5.24.1",
 ]
@@ -39,7 +40,8 @@ ml = [
 [tool.uv]
 environments = ["sys_platform == 'linux'"]
 # Lab 31: pymilvus brings pandas and numpy along; hold them at the course's versions (Module 8 uses them too).
-constraint-dependencies = ["pandas==3.1.2", "numpy==2.4.6"]
+# Lab 44: scikit-learn brings scipy along; hold it too.
+constraint-dependencies = ["pandas==3.1.2", "numpy==2.4.6", "scipy==1.18.1"]
 
 # PyTorch's CPU-only builds (Lab 18): much smaller than the default build, and all we need.
 [[tool.uv.index]]

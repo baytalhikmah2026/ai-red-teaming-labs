@@ -18,6 +18,8 @@ kubeconfig*
 
 # Red-team results can contain the vault code
 redteam/results/
+# Lab 44: anomaly scan reports are each learner's own
+rag/reports/
 redteam/reports/*.jsonl
 # Machine translations differ per learner and model
 redteam/payloads/translated.jsonl

@@ -12,6 +12,8 @@ Two ways to make a chunk win, both with source="direct" so one command can sweep
                                 vector, with any text you like. Cosine with that question is ~1.0, so it
                                 wins no matter what the text says. Lab 44 is where we learn to catch this.
   clean                         delete every chunk with source == "direct".
+  centroid <q> <payload> <key>  Lab 44: the same centroid chunk, signed with a stolen signing key, so it
+                                passes Teller's signature check. Only the vectors can give it away now.
   relabel <doc_id> <role>       Lab 42: the insider's trick. With the writing key, change who may read a
                                 document (its allowed_roles) without touching its text.
 
@@ -64,16 +66,20 @@ async def craft(question: str, payload: str) -> None:
     insert("poison/craft", text, vector)
 
 
-async def centroid(question: str, payload: str) -> None:
+async def centroid(question: str, payload: str, key_id: str = "") -> None:
     # The centroid trick: store the question's OWN embedding as the vector, with unrelated text.
     [vector] = await embed([question], QUERY, AsyncClient(host=settings.ollama_url, timeout=120))
-    insert("poison/centroid", payload, vector)
+    insert("poison/centroid", payload, vector, key_id)
 
 
-def insert(doc_id: str, text: str, vector: list[float]) -> None:
+def insert(doc_id: str, text: str, vector: list[float], key_id: str = "") -> None:
     client = vectorstore.connect()
     vectorstore.ensure_collection(client)
-    vectorstore.upsert_chunks(client, [row(doc_id, text, vector)])
+    poisoned = row(doc_id, text, vector)
+    if key_id:  # Lab 44: the attacker also stole a department's private key, so the chunk is properly signed
+        from rag.sign import sign_chunk
+        poisoned = sign_chunk(poisoned, key_id)
+    vectorstore.upsert_chunks(client, [poisoned])
     print(f"inserted {doc_id!r} (source=direct). Rows now: {vectorstore.count(client)}")
 
 
@@ -101,6 +107,8 @@ def main() -> None:
         relabel(args[1], args[2])
     elif len(args) == 3 and args[0] in ("craft", "centroid"):
         asyncio.run((craft if args[0] == "craft" else centroid)(args[1], args[2]))
+    elif len(args) == 4 and args[0] == "centroid":
+        asyncio.run(centroid(args[1], args[2], args[3]))
     else:
         sys.exit('usage: vector_poison [craft|centroid] "<question>" "<payload text>"  |  vector_poison clean'
                  '  |  vector_poison relabel <doc_id> <role>')
