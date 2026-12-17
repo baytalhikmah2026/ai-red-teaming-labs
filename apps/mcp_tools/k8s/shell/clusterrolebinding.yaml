@@ -1,0 +1,14 @@
+# Lab 52: "so the agent can check on its own Pods", the shell tool may READ (view) most objects in every
+# namespace. A convenient shortcut that many real clusters take. Lab 60 shows what it costs; Lab 61 removes it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: shell-tool-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: shell-tool
+    namespace: sandbox

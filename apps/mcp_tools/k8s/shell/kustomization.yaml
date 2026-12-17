@@ -1,0 +1,16 @@
+# Lab 52: the shell MCP server lives in namespace sandbox, next to the parser jobs (Lab 43)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sandbox
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+      app.kubernetes.io/component: mcp-tool
+resources:
+  - serviceaccount.yaml
+  - clusterrolebinding.yaml
+  - deployment.yaml
+  - service.yaml
+images:
+  - name: halcyon/mcp-tools
+    newTag: lab-52

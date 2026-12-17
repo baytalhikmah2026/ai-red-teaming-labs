@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: shell
+  labels:
+    app.kubernetes.io/name: shell
+spec:
+  selector:
+    app.kubernetes.io/name: shell
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

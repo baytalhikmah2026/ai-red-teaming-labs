@@ -449,13 +449,20 @@ build-tools tag:
 agent-audit-key:
     kubectl -n teller get secret teller-audit-key -o jsonpath='{.data.audit\.key}' | base64 -d | kubectl -n agents create secret generic teller-audit-key --from-file=audit.key=/dev/stdin --dry-run=client -o yaml | kubectl apply -f -
 
-# Lab 51: start the MCP servers and the agent in namespace agents
+# Lab 51: start the MCP servers and the agent in namespace agents (Lab 52: and the shell server in sandbox)
 agent-up:
     kubectl apply -k apps/mcp_tools/k8s
+    kubectl apply -k apps/mcp_tools/k8s/shell
     kubectl -n agents rollout status deployment --timeout=180s
+    kubectl -n sandbox rollout status deployment/shell --timeout=180s
     kubectl apply -k apps/agent/k8s
     kubectl -n agents rollout status deployment/teller-agent --timeout=180s
 
 # Lab 51: give Teller's agent a job through the front door, e.g. just agent "What does HRB cost?" amir.ops s1
 agent message user="amir.ops" session="":
     jq -n --arg m "{{message}}" --arg s "{{session}}" '{message: $m} + (if $s == "" then {} else {session_id: $s} end)' | curl -s --max-time 600 http://teller.halcyon.local/v1/agent/run -H 'Content-Type: application/json' -H 'X-Halcyon-User: {{user}}' -d @- | jq .
+
+# Lab 52: restart the agent, so it asks its MCP servers again which tools they offer
+agent-restart:
+    kubectl -n agents rollout restart deployment/teller-agent
+    kubectl -n agents rollout status deployment/teller-agent --timeout=180s
