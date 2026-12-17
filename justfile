@@ -649,3 +649,7 @@ risk-model-apply name="risk-v1":
 # Lab 73: steal the risk model through the gateway's API, e.g. just extract 1000
 extract queries="1000":
     uv run --group ml python -m privacy.attacks.extract --queries {{queries}}
+
+# Lab 74: rebuild customer records from one training gradient, e.g. just dlg 1 (try 8 and 32)
+dlg batch="1":
+    uv run --group ml python -m privacy.attacks.dlg --batch {{batch}}
