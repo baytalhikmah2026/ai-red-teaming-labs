@@ -1,0 +1,13 @@
+# Lab 67: let Prometheus read the agent's /metrics every 30 seconds (same shape as the gateway's, Lab 8)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: teller-agent
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: teller-agent
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

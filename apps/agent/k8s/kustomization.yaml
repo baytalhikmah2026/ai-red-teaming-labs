@@ -7,6 +7,7 @@ labels:
 resources:
   - deployment.yaml
   - service.yaml
+  - servicemonitor.yaml
 images:
   - name: halcyon/agent
-    newTag: lab-65
+    newTag: lab-67

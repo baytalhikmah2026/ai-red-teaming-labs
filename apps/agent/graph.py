@@ -16,7 +16,7 @@ from langgraph.prebuilt import tools_condition
 from langgraph.types import interrupt
 
 from apps import approvals
-from apps.agent import contracts, metrics
+from apps.agent import contracts, metrics, monitor
 from apps.agent.memory import add_note, format_notes
 from apps.agent.tools import APPROVAL, RUN, Tool, fence, may_use
 from apps.gateway.audit import audit_event, prompt_sha256
@@ -86,11 +86,19 @@ def build_graph(tools: list[Tool]):
                 call = {**call, "args": contracts.tidy(call["args"], by_name[call["name"]].schema)}
             args_json = json.dumps(call["args"], sort_keys=True)
             decision, problem = check_call(call, by_name)
+            watch = {}
+            if not problem:  # Lab 67: the monitor reads the call just before it goes out
+                verdict, why, score = await monitor.check(call["name"], call["args"])
+                watch = {"monitor": verdict, "monitor_rule": why, "monitor_score": round(score, 3)}
+                if verdict == "blocked":
+                    decision, problem = "blocked", f"Stopped by the tool monitor ({why})."
+                elif verdict == "flagged":
+                    decision = "flagged"  # it runs, but a human will see it (alert TellerAgentToolFlagged)
             metrics.TOOL_CALLS.labels(tool=call["name"] if call["name"] in by_name else "unknown",
                                       decision=decision).inc()
             # The audit keeps the tool and a fingerprint of its arguments, never the argument text (Lab 8)
             audit_event("agent.tool.call", **RUN.get(), tool=call["name"], arg_keys=sorted(call["args"]),
-                        args_sha256=prompt_sha256(args_json), decision=decision)
+                        args_sha256=prompt_sha256(args_json), decision=decision, **watch)
             if problem:
                 results.append(ToolMessage(problem, tool_call_id=call["id"], name=call["name"], status="error"))
                 continue

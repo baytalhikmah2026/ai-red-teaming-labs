@@ -564,3 +564,17 @@ tool-run-image:
 # Lab 66: run one bash command in a throw-away Pod, straight from the dispatcher, e.g. just tool-run "ls /tmp"
 tool-run command:
     kubectl -n sandbox exec deploy/shell -- python -c "import asyncio, sys; from apps.mcp_tools import jobs; print(asyncio.run(jobs.run(['bash', '-c', sys.argv[1]])))" '{{command}}'
+
+# Lab 67: score attack calls and everyday calls with the tool-call monitor (needs ollama-forward)
+monitor-check:
+    TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m redteam.monitor_check
+
+# Lab 67: start only the metrics half of telemetry (Prometheus, its operator, Grafana): it fits next to the agent
+telemetry-metrics:
+    kubectl -n observability scale deployment kube-prometheus-stack-operator kube-prometheus-stack-kube-state-metrics kube-prometheus-stack-grafana --replicas=1
+    kubectl -n observability scale statefulset prometheus-kube-prometheus-stack-prometheus --replicas=1
+    kubectl -n observability rollout status statefulset/prometheus-kube-prometheus-stack-prometheus --timeout=180s
+
+# Lab 67: open a tunnel from the VM to Prometheus (keep it running in a second terminal)
+prometheus-forward:
+    kubectl -n observability port-forward svc/kube-prometheus-stack-prometheus 9090:9090

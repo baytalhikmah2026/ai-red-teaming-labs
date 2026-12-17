@@ -22,6 +22,10 @@ class AgentSettings(BaseSettings):
     # LangGraph's step limit for one run. 0 = LangGraph's own default (10007 steps): no limit of our own yet.
     recursion_limit: int = 0
     tool_timeout_s: float = 60.0
+    # Lab 67: the tool-call monitor's levels (cosine similarity of the arguments to a known bad intent, 0 to 1),
+    # tuned on attack and everyday calls with `just monitor-check` (Lab 23's 0.85/0.75 were for whole messages)
+    monitor_block: float = 0.80
+    monitor_flag: float = 0.73
 
 
 agent_settings = AgentSettings()

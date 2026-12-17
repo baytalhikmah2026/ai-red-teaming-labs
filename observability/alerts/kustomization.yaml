@@ -1,0 +1,9 @@
+# Lab 67: alert rules, in the telemetry namespace next to Prometheus (it reads rules from every namespace)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observability
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+resources:
+  - teller-agent-rules.yaml

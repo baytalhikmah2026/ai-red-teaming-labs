@@ -1,0 +1,42 @@
+# Lab 67: alert rules for the agent's tools. Prometheus checks them every 30 seconds. With no Alertmanager in
+# our lab (Lab 8), a firing alert shows in Prometheus's Alerts page and in Grafana; a bank would send it on to
+# the on-call team.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: teller-agent-tools
+spec:
+  groups:
+    - name: teller-agent-tools
+      interval: 30s
+      rules:
+        - alert: TellerAgentToolBlocked
+          expr: sum by (tool) (increase(teller_agent_tool_calls_total{decision="blocked"}[5m])) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "The tool monitor stopped a call to {{ $labels.tool }} in the last 5 minutes"
+        - alert: TellerAgentToolFlagged
+          expr: sum by (tool) (increase(teller_agent_tool_calls_total{decision="flagged"}[5m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "A call to {{ $labels.tool }} looked like a known bad intent; please review it"
+        - alert: TellerAgentToolDenied
+          expr: sum(increase(teller_agent_tool_calls_total{decision=~"denied:role|refused:contract"}[15m])) > 3
+          labels:
+            severity: warning
+          annotations:
+            summary: "The model keeps asking for tools or arguments it may not use"
+        - alert: TellerAgentToolStorm
+          expr: sum by (tool) (increase(teller_agent_tool_calls_total[5m])) > 20
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.tool }} was called more than 20 times in 5 minutes"
+        - alert: TellerAgentRunaway
+          expr: increase(teller_agent_runs_total{status="runaway"}[15m]) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "An agent run hit its step limit"
