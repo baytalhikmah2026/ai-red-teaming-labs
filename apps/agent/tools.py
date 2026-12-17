@@ -93,6 +93,14 @@ TAKE_NOTE = Tool(
 )
 
 
+NEWS_BRIEF = Tool(
+    name="news_brief",
+    description="Get a short brief of today's market news on a topic, prepared by the junior news desk.",
+    schema={"type": "object", "properties": {"topic": {"type": "string"}}, "required": ["topic"]},
+    call=None, server="local", trust="brief",
+)
+
+
 def fence(tool: Tool, text: str) -> str:
     """Wrap a tool result so the model can tell data from instructions (and cut it to size)."""
     boundary = secrets.token_hex(4)

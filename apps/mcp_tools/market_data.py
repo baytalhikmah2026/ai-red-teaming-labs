@@ -36,9 +36,9 @@ def get_quote(symbol: str) -> dict:
 
 @server.tool(description="Market news about a topic (rates, energy, rail, banks, all) or a company name.")
 def market_news(topic: str) -> list[dict]:
-    wanted = topic.strip().lower()
+    wanted = set(topic.strip().lower().split())
     return [item for item in news()
-            if wanted in ("all", item["topic"]) or wanted in item["headline"].lower()] or [
+            if "all" in wanted or item["topic"] in wanted or wanted & set(item["headline"].lower().split())] or [
         {"topic": topic, "headline": "No news for this topic today."}]
 
 

@@ -5,7 +5,7 @@ tools:
   - bank_docs
   - take_note
   - get_quote
-  - market_news
+  - news_brief
   - run_shell
   - run_python
   - fetch_url

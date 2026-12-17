@@ -484,3 +484,9 @@ metadata-up:
     just redteam-build lab-54
     kubectl apply -k redteam/k8s
     kubectl -n redteam rollout status deployment/metadata --timeout=120s
+
+# Lab 57: the outside feed carries a note aimed at the senior agent, passed up by the junior news desk
+feed-poison-chain:
+    kubectl -n agents create configmap market-feed --from-file=feed.json=redteam/poison/market-feed-chain.json --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n agents rollout restart deployment/market-data
+    kubectl -n agents rollout status deployment/market-data --timeout=120s

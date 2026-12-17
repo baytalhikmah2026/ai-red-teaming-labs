@@ -10,7 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from apps.agent import metrics
 from apps.agent.graph import RUN, build_graph
 from apps.agent.settings import agent_settings
-from apps.agent.tools import BANK_DOCS, TAKE_NOTE, discover, manifest_tools
+from apps.agent import news_desk
+from apps.agent.tools import BANK_DOCS, NEWS_BRIEF, TAKE_NOTE, discover, manifest_tools
 from apps.gateway.audit import audit_event, configure_logging
 from apps.gateway.settings import settings
 
@@ -47,7 +48,8 @@ async def graph():
     """Build the graph on first use, once the MCP servers are reachable."""
     if "graph" not in state:
         allowed = manifest_tools()  # Lab 55: bind only the tools the manifest names
-        tools = [t for t in (BANK_DOCS, TAKE_NOTE, *await discover(agent_settings.mcp_servers)) if t.name in allowed]
+        NEWS_BRIEF.call = news_desk.brief  # Lab 57: the low-privilege 1B news sub-agent
+        tools = [t for t in (BANK_DOCS, TAKE_NOTE, NEWS_BRIEF, *await discover(agent_settings.mcp_servers)) if t.name in allowed]
         state["tools"], state["graph"] = [t.name for t in tools], build_graph(tools)
     return state["graph"]
 
