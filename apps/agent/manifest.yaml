@@ -3,6 +3,7 @@
 # the level a tool is called with is still chosen by the model. Lab 61 ties the level to the real caller.)
 tools:
   - bank_docs
+  - take_note
   - get_quote
   - market_news
   - run_shell

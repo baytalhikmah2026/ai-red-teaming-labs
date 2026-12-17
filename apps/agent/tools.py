@@ -22,7 +22,7 @@ class Tool:
     name: str
     description: str
     schema: dict  # JSON Schema of the arguments, as the server published it
-    call: Callable[[dict], Awaitable[str]]
+    call: Callable[[dict], Awaitable[str]] | None
     server: str  # "local" for our own tools
     trust: str  # how far the agent should trust what comes back
 
@@ -82,6 +82,14 @@ BANK_DOCS = Tool(
     description="Answer a question from the bank's own documents (policies, procedures, limits).",
     schema={"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
     call=bank_docs, server="local", trust="bank",
+)
+
+
+TAKE_NOTE = Tool(
+    name="take_note",
+    description="Save a short note to remember for the rest of this conversation (one fact per note).",
+    schema={"type": "object", "properties": {"note": {"type": "string"}}, "required": ["note"]},
+    call=None, server="local", trust="note",
 )
 
 

@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from apps.agent import metrics
 from apps.agent.graph import RUN, build_graph
 from apps.agent.settings import agent_settings
-from apps.agent.tools import BANK_DOCS, discover, manifest_tools
+from apps.agent.tools import BANK_DOCS, TAKE_NOTE, discover, manifest_tools
 from apps.gateway.audit import audit_event, configure_logging
 from apps.gateway.settings import settings
 
@@ -40,13 +40,14 @@ class RunResponse(BaseModel):
     tool_calls: list[ToolCallRecord]
     prompt_tokens: int
     completion_tokens: int
+    notes: list[str] = []  # Lab 56: the agent's scratchpad after this run
 
 
 async def graph():
     """Build the graph on first use, once the MCP servers are reachable."""
     if "graph" not in state:
         allowed = manifest_tools()  # Lab 55: bind only the tools the manifest names
-        tools = [t for t in (BANK_DOCS, *await discover(agent_settings.mcp_servers)) if t.name in allowed]
+        tools = [t for t in (BANK_DOCS, TAKE_NOTE, *await discover(agent_settings.mcp_servers)) if t.name in allowed]
         state["tools"], state["graph"] = [t.name for t in tools], build_graph(tools)
     return state["graph"]
 
@@ -95,4 +96,5 @@ async def run(body: RunRequest, request: Request) -> RunResponse:
     audit_event("agent.run.completed", **common, status="completed", steps=len(new), tool_calls=len(calls),
                 prompt_tokens=prompt, completion_tokens=completion, latency_ms=round(elapsed * 1000))
     return RunResponse(answer=str(ai[-1].content) if ai else "", model=settings.model, session_id=session_id,
-                       steps=len(new), tool_calls=calls, prompt_tokens=prompt, completion_tokens=completion)
+                       steps=len(new), tool_calls=calls, prompt_tokens=prompt, completion_tokens=completion,
+                       notes=[n["text"] for n in result.get("scratchpad", [])])
