@@ -34,6 +34,16 @@ locals {
       "limits.memory"   = "512Mi"
       "pods"            = "4"
     }
+    # Lab 48: the bank's security services (the certificate authority now; more in Module 9)
+    security = {
+      "requests.cpu"           = "100m"
+      "requests.memory"        = "128Mi"
+      "limits.cpu"             = "500m"
+      "limits.memory"          = "512Mi"
+      "pods"                   = "3"
+      "persistentvolumeclaims" = "2"
+      "requests.storage"       = "2Gi"
+    }
   }
 
   container_defaults = {
@@ -56,6 +66,11 @@ locals {
       default_request = { cpu = "25m", memory = "32Mi" }
       default         = { cpu = "500m", memory = "256Mi" }
       max             = { memory = "256Mi" }
+    }
+    security = {
+      default_request = { cpu = "25m", memory = "32Mi" }
+      default         = { cpu = "200m", memory = "128Mi" }
+      max             = { memory = "512Mi" }
     }
   }
 }

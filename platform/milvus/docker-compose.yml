@@ -88,6 +88,8 @@ services:
     volumes:
       - /home/ubuntu/halcyon-data/milvus/milvus:/var/lib/milvus
       - ./user.yaml:/milvus/configs/user.yaml:ro
+      # Lab 48: Milvus's certificate, key and the bank's CA (just certs); outside the repo, read-only
+      - /home/ubuntu/.halcyon/pki/milvus:/milvus/tls:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
       interval: 30s

@@ -1,0 +1,72 @@
+# Lab 48: the bank's own certificate authority. On first start it creates a root and an intermediate CA
+# and a provisioner "halcyon-admin" protected by the password in Secret step-ca-password.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: step-ca
+  labels:
+    app.kubernetes.io/name: step-ca
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # one CA at a time on its volume
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: step-ca
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: step-ca
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # the image's own "step" user
+        runAsGroup: 1000
+        fsGroup: 1000     # so the volume belongs to it
+      containers:
+        - name: step-ca
+          image: smallstep/step-ca:0.30.2
+          env:
+            - name: DOCKER_STEPCA_INIT_NAME
+              value: "Halcyon Reserve Bank CA"
+            - name: DOCKER_STEPCA_INIT_DNS_NAMES
+              value: "step-ca.security.svc.cluster.local,step-ca.security.svc,localhost,127.0.0.1"
+            - name: DOCKER_STEPCA_INIT_PROVISIONER_NAME
+              value: halcyon-admin
+            - name: DOCKER_STEPCA_INIT_PASSWORD_FILE
+              value: /run/secrets/step-ca/password
+          ports:
+            - name: https
+              containerPort: 9000
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              # The step-ca program file carries this capability; without it in the set it can't start.
+              add: ["NET_BIND_SERVICE"]
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /home/step
+            - name: password
+              mountPath: /run/secrets/step-ca
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: step-ca-data
+        - name: password
+          secret:
+            secretName: step-ca-password

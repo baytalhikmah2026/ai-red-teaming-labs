@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     milvus_uri: str = "http://milvus.teller.svc.cluster.local:19530"
     milvus_token: SecretStr = SecretStr("")  # Lab 41: "user:password" of teller_reader (Secret teller-milvus)
     milvus_collection: str = "halcyon_docs"
+    # Lab 48: TLS to Milvus. With an https:// URI the client checks Milvus's certificate against the bank's
+    # CA, and shows its own client certificate (Milvus runs in mutual-TLS mode and refuses anyone without one).
+    milvus_ca_path: str = ""
+    milvus_client_cert_path: str = ""
+    milvus_client_key_path: str = ""
     # Lab 34: web search for fresh information (the red team's fake search service in our lab)
     web_search_url: str = "http://search.redteam.svc.cluster.local/search"
     web_results: int = 2

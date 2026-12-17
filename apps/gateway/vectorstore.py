@@ -14,8 +14,14 @@ FIELDS = ["text", "doc_id", "title", "chunk_no", "source", "department", "classi
           "allowed_roles", "ingested_at", "sha256", "signer", "signature", "quarantined"]
 
 
-def connect(cfg: Settings = settings) -> MilvusClient:
-    return MilvusClient(uri=cfg.milvus_uri, token=cfg.milvus_token.get_secret_value())
+def connect(cfg: Settings = settings, token: str | None = None) -> MilvusClient:
+    """Sign in to Milvus with the settings' token (or the one given, for set-up scripts)."""
+    token = cfg.milvus_token.get_secret_value() if token is None else token
+    if not cfg.milvus_uri.startswith("https://"):
+        return MilvusClient(uri=cfg.milvus_uri, token=token)
+    # Lab 48: mutual TLS. Our certificate proves who we are; the CA file is what we trust Milvus's against.
+    return MilvusClient(uri=cfg.milvus_uri, token=token, ca_pem_path=cfg.milvus_ca_path,
+                        client_pem_path=cfg.milvus_client_cert_path, client_key_path=cfg.milvus_client_key_path)
 
 
 def schema():

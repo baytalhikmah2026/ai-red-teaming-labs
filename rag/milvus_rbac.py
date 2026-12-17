@@ -39,9 +39,9 @@ def save_token(name: str, token: str) -> Path:
 
 def root_client() -> MilvusClient:
     saved = TOKENS / "root.token"
-    if saved.exists():
-        return MilvusClient(uri=settings.milvus_uri, token=saved.read_text(encoding="utf-8").strip())
-    client = MilvusClient(uri=settings.milvus_uri, token=f"root:{FACTORY_PASSWORD}")
+    if saved.exists():  # Lab 48: vectorstore.connect also brings the TLS certificates when the URI is https
+        return vectorstore.connect(token=saved.read_text(encoding="utf-8").strip())
+    client = vectorstore.connect(token=f"root:{FACTORY_PASSWORD}")
     password = new_password()
     client.update_password(user_name="root", old_password=FACTORY_PASSWORD, new_password=password,
                            reset_connection=True)

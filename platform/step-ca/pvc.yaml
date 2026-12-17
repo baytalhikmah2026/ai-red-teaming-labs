@@ -1,0 +1,11 @@
+# Lab 48: the CA's whole life (root and intermediate keys, encrypted with its password; config; database)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: step-ca-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

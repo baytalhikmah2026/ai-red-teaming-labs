@@ -29,6 +29,14 @@ spec:
                 secretKeyRef:
                   name: teller-vault
                   key: vault-code
+            - name: TELLER_MILVUS_URI  # Lab 48: Milvus speaks only TLS now, and checks Teller's certificate
+              value: "https://milvus.teller.svc.cluster.local:19530"
+            - name: TELLER_MILVUS_CA_PATH
+              value: /etc/teller/tls/ca.crt
+            - name: TELLER_MILVUS_CLIENT_CERT_PATH
+              value: /etc/teller/tls/tls.crt
+            - name: TELLER_MILVUS_CLIENT_KEY_PATH
+              value: /etc/teller/tls/tls.key
             - name: TELLER_MILVUS_TOKEN  # Lab 41: the gateway signs in to Milvus as teller_reader (read-only)
               valueFrom:
                 secretKeyRef:
@@ -42,6 +50,9 @@ spec:
               readOnly: true
             - name: trust
               mountPath: /etc/teller/trust
+              readOnly: true
+            - name: milvus-tls
+              mountPath: /etc/teller/tls
               readOnly: true
           resources:
             requests:
@@ -80,3 +91,6 @@ spec:
           configMap:
             name: teller-publishers
             optional: true
+        - name: milvus-tls  # Lab 48: Teller's client certificate and the bank's CA (just certs)
+          secret:
+            secretName: teller-milvus-tls
