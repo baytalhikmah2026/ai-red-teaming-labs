@@ -15,15 +15,18 @@ spec:
         app.kubernetes.io/name: shell
     spec:
       serviceAccountName: shell-tool
-      # Lab 61: no token in the Pod. The shell has no business talking to the cluster API (Lab 66 gives it
-      # one narrow job there, with its own small role).
-      automountServiceAccountToken: false
+      # Lab 61 took the token away. Lab 66 gives it back for one narrow job: managing its own throw-away
+      # Jobs in this namespace (Role tool-runner). The code it runs never sees this token.
+      automountServiceAccountToken: true
       runtimeClassName: gvisor  # Lab 62: the shell runs on gVisor's kernel, not the node's
       containers:
         - name: mcp
           image: halcyon/mcp-tools
           imagePullPolicy: Never
           command: ["python", "-m", "apps.mcp_tools.shell"]
+          env:
+            - name: TOOL_RUN_IMAGE  # Lab 66: the plain image each throw-away Pod starts from
+              value: python:3.12.16-slim-trixie
           ports:
             - name: https  # Lab 63: mutual TLS only
               containerPort: 8443

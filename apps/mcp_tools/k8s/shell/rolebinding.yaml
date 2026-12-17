@@ -1,0 +1,13 @@
+# Lab 66: give the shell's service account the tool-runner Role, in namespace sandbox only
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: shell-tool-runner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tool-runner
+subjects:
+  - kind: ServiceAccount
+    name: shell-tool
+    namespace: sandbox

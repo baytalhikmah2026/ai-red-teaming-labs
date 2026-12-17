@@ -8,8 +8,10 @@ labels:
       app.kubernetes.io/component: mcp-tool
 resources:
   - serviceaccount.yaml
+  - role.yaml
+  - rolebinding.yaml
   - deployment.yaml
   - service.yaml
 images:
   - name: halcyon/mcp-tools
-    newTag: lab-65
+    newTag: lab-66

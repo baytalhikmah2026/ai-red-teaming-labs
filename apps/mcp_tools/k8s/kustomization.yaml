@@ -15,4 +15,4 @@ resources:
   - trading-desk/service.yaml
 images:
   - name: halcyon/mcp-tools
-    newTag: lab-65
+    newTag: lab-66

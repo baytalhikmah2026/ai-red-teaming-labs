@@ -3,3 +3,4 @@ kind: Kustomization
 namespace: sandbox
 resources:
   - 10-parser-sealed.yaml
+  - 20-tool-run-sealed.yaml

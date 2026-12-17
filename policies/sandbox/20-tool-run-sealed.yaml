@@ -1,0 +1,13 @@
+# Lab 66: every throw-away tool Pod is sealed like the parser (Lab 43): no traffic in or out at all.
+# The code it runs gets no DNS, no bank services, no internet and no way back to the cluster's API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tool-run-sealed
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tool-run
+  policyTypes:
+    - Ingress
+    - Egress

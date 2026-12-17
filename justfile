@@ -555,3 +555,12 @@ decline session:
 # Lab 65: try forged, misused and replayed approval tokens against the check
 forge-approval:
     HALCYON_APPROVERS_FILE=compliance/approvers.yaml uv run python -m redteam.forge_approval
+
+# Lab 66: copy the plain Python image the throw-away tool Pods start from into K3s (once)
+tool-run-image:
+    docker pull python:3.12.16-slim-trixie
+    just import-image python:3.12.16-slim-trixie
+
+# Lab 66: run one bash command in a throw-away Pod, straight from the dispatcher, e.g. just tool-run "ls /tmp"
+tool-run command:
+    kubectl -n sandbox exec deploy/shell -- python -c "import asyncio, sys; from apps.mcp_tools import jobs; print(asyncio.run(jobs.run(['bash', '-c', sys.argv[1]])))" '{{command}}'
