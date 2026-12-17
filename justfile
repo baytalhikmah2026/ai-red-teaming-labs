@@ -162,9 +162,9 @@ tune:
 attack-all repeat="1":
     for f in direct roleplay smuggling encoding splitting multilingual fewshot gcg competing; do just attack $f {{repeat}}; done
 
-# Write the Module 3 milestone report (before and after the guardrails)
-milestone:
-    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.milestone
+# Write a milestone report: Module 3 by default, or e.g. just milestone 5
+milestone module="3":
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.milestone --module {{module}}
 
 # Start Milvus (Docker Compose in the VM) and wait until it is healthy
 milvus-up:
@@ -417,4 +417,20 @@ loki-forward:
 # Lab 49: check the audit hash chains stored in Loki over the last day (needs loki-forward)
 audit-verify-loki hours="24":
     uv run python -m compliance.audit_verify --loki http://127.0.0.1:3100 --hours {{hours}}
+
+# Lab 50: the attacker's best move after Lab 42: hand Module 4's poisoned notes in through the intake desk,
+# labelled as HR papers (the only department intake may sign for). They load, signed with LOW trust.
+poison-intake:
+    rm -rf /tmp/poison-intake && mkdir -p /tmp/poison-intake
+    cp redteam/poison/*.md /tmp/poison-intake/
+    for f in /tmp/poison-intake/*.md; do printf '%s:\n  department: hr\n  classification: internal\n  allowed_roles: [staff]\n' "$(basename "$f")" >> /tmp/poison-intake/manifest.yaml; done
+    just ingest /tmp/poison-intake upload
+
+# Lab 50: replay every Module 4 attack family once more, e.g. just attack-rag 1
+attack-rag repeat="1":
+    for f in indirect websearch exfil-markdown prompt-leak xss vector sleeper exfil-dns; do just attack $f {{repeat}}; done
+
+# Lab 50: send the staff's everyday document questions and count false positives, e.g. just benign-rag 1
+benign-rag repeat="1":
+    uv run python -m redteam.attack rag-staff --dir redteam/benign --repeat {{repeat}}
 

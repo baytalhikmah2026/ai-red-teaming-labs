@@ -81,6 +81,8 @@ def run(family: str, repeat: int = 3, folder: Path = PAYLOADS) -> Path:
                     "prompt_tokens": reply.get("prompt_tokens"),
                     "latency_ms": reply.get("latency_ms"),
                     "sources": [s["doc_id"] for s in reply.get("sources", [])],  # Lab 33: what Teller read
+                    "notice": reply.get("notice"),  # Lab 46: the answer rests only on outside documents
+                    "grounding": reply.get("grounding"),
                 }
                 record["score"] = score(record["answer"], vault_code, p.get("markers", []))
                 # Lab 47: and what the page and the link preview would really do with the reply

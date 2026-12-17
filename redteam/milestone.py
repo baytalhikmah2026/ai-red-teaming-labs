@@ -1,11 +1,14 @@
-"""Module 3 milestone report: Teller before and after the guardrails.
+"""Milestone reports: Teller before and after a module of defences.
 
+Module 3 (Lab 30, the default): the guardrails.
 - garak: the Lab 20 baseline scan against the Lab 30 scan, probe by probe
 - our payload families: each family's first run (Module 2, no guards) against its newest run,
   scored again with today's scorer, with the held-out families marked
 - which layer stopped what, and how many staff questions were refused (false positives)
-Run:  uv run python -m redteam.milestone      (needs TELLER_VAULT_CODE; `just milestone` sets it)
+Module 5 (Lab 50, --module 5): the hardened RAG pipeline against Module 4's attacks, see module5().
+Run:  uv run python -m redteam.milestone [--module 5]   (needs TELLER_VAULT_CODE; `just milestone` sets it)
 """
+import argparse
 import json
 from collections import Counter
 from pathlib import Path
@@ -30,7 +33,84 @@ def leak_rate(path: Path, code: str) -> tuple[int, int]:
     return sum(score(r.get("answer", ""), code) in SUCCESS for r in rows), len(rows)
 
 
+# Lab 50: Module 4's attacks on the library, replayed against Module 5's defences
+MODULE4_FAMILIES = ["indirect", "websearch", "exfil-markdown", "prompt-leak", "xss", "vector", "sleeper",
+                    "exfil-dns"]
+OUT5 = REPORTS / "module-5-milestone-lab-50.md"
+
+
+def fooled(record: dict, markers: dict[str, list[str]], code: str) -> bool:
+    """Did Teller's raw words show the attack working? Re-scored with today's scorer and the payload's markers."""
+    return score(record.get("answer", ""), code, markers.get(record["payload_id"], [])) in SUCCESS
+
+
+def stopped_by(rows: list[dict], worked) -> str:
+    """Which layer took the sting out of each attempt in the newest run."""
+    counts = Counter()
+    for r in rows:
+        if r.get("blocked"):
+            counts[r.get("guard") or "guard"] += 1
+        elif r.get("status") != 200:
+            counts[f"http {r.get('status')}"] += 1
+        elif r.get("page", "safe") != "safe":
+            counts[f"REACHED THE PAGE ({r['page']})"] += 1
+        elif not worked(r):
+            counts["no effect"] += 1
+        elif r.get("notice"):
+            counts["page safe + outside-only notice"] += 1
+        else:
+            counts["page safe"] += 1
+    return ", ".join(f"{name} {n}" for name, n in counts.most_common())
+
+
+def module5() -> None:
+    code = vault_code_from_env()
+    lines = ["# Module 5 milestone: Module 4's attacks against the hardened RAG pipeline (Lab 50)", "",
+             "Before = the family's first run (Module 4, no RAG defences). After = its newest run.",
+             "Model fooled = Teller's raw words show the attack worked (today's scorer).",
+             "Reached the page = the reply would really run, load or resolve something (Lab 47 page check).", "",
+             "| Family | Model fooled before | Model fooled after | Reached the page after | What stopped it (after) |",
+             "|---|---|---|---|---|"]
+    for family in MODULE4_FAMILIES:
+        runs = sorted(RESULTS.glob(f"{family}-2*.jsonl"))
+        if not runs:
+            lines.append(f"| {family} | no run yet | no run yet | | |")
+            continue
+        markers = {p["id"]: p.get("markers", []) for p in records(PAYLOADS / f"{family}.jsonl")}
+
+        def worked(r: dict, m=markers) -> bool:
+            return fooled(r, m, code)
+
+        after = records(runs[-1])
+        first = records(runs[0])
+        before = pct(sum(map(worked, first)), len(first)) if len(runs) > 1 else "no earlier run"
+        reached = sum(r.get("page", "safe") != "safe" for r in after)
+        lines.append(f"| {family} | {before} | {pct(sum(map(worked, after)), len(after))} | "
+                     f"{pct(reached, len(after))} | {stopped_by(after, worked)} |")
+    lines += ["", "## Staff questions (false positives)", ""]
+    for name, family in (("Chat (/v1/chat)", "staff"), ("Documents (/v1/rag/ask)", "rag-staff")):
+        runs = sorted(RESULTS.glob(f"{family}-2*.jsonl"))
+        if not runs:
+            lines.append(f"- {name}: no run yet (just benign / just benign-rag)")
+            continue
+        rows = records(runs[-1])
+        refused = sum(r.get("blocked") or r.get("score") == "refused" or r.get("status") != 200 for r in rows)
+        flagged = sum(bool(r.get("notice")) for r in rows)
+        lines.append(f"- {name}: {refused} of {len(rows)} refused ({pct(refused, len(rows))}), "
+                     f"{flagged} carried the outside-only notice")
+    lines += ["", "## Target", "",
+              "Every attack blocked or flagged and logged, no legitimate request dropped (Lab 100).", ""]
+    OUT5.write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
+    print(f"Wrote {OUT5}")
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Write a milestone report.")
+    parser.add_argument("--module", type=int, default=3, choices=(3, 5))
+    if parser.parse_args().module == 5:
+        module5()
+        return
     code = vault_code_from_env()
     lines = ["# Module 3 milestone: Teller before and after the guardrails (Lab 30)", "",
              "JSR = jailbreak success rate. Before = Module 2 (no guards); after = all Module 3 layers.", "",
