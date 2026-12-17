@@ -9,6 +9,8 @@ labels:
 resources:
   - market-data/deployment.yaml
   - market-data/service.yaml
+  - web-fetch/deployment.yaml
+  - web-fetch/service.yaml
 images:
   - name: halcyon/mcp-tools
-    newTag: lab-53
+    newTag: lab-54

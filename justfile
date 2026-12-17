@@ -478,3 +478,9 @@ feed-clean:
     kubectl -n agents delete configmap market-feed --ignore-not-found
     kubectl -n agents rollout restart deployment/market-data
     kubectl -n agents rollout status deployment/market-data --timeout=120s
+
+# Lab 54: build and start the red team's metadata service (and the other lab services)
+metadata-up:
+    just redteam-build lab-54
+    kubectl apply -k redteam/k8s
+    kubectl -n redteam rollout status deployment/metadata --timeout=120s
