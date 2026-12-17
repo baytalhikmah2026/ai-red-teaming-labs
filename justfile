@@ -501,3 +501,21 @@ rbac-check:
     -kubectl auth can-i list services --all-namespaces --as=system:serviceaccount:sandbox:shell-tool
     -kubectl auth can-i get pods -n sandbox --as=system:serviceaccount:sandbox:shell-tool
     -kubectl auth can-i get secrets -n teller --as=system:serviceaccount:sandbox:shell-tool
+
+# Lab 62: install gVisor (runsc 20261130.0, held at that release) and give K3s's containerd the runsc runtime
+gvisor-install:
+    curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor --yes -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases 20261130 main" | sudo tee /etc/apt/sources.list.d/gvisor.list > /dev/null
+    sudo apt-get update -qq
+    sudo apt-get install -y runsc
+    sudo apt-mark hold runsc
+    sudo install -m 0644 cluster/containerd/config-v3.toml.tmpl /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl
+    sudo systemctl restart k3s
+    kubectl wait --for=condition=Ready node/halcyon-01 --timeout=120s
+    kubectl label node halcyon-01 halcyon.local/gvisor=true --overwrite
+    kubectl apply -k policies/runtime
+
+# Lab 62: which kernel does the shell tool see? (gVisor's, not the VM's)
+gvisor-check:
+    @echo "VM kernel:    $(uname -r)"
+    @echo "shell kernel: $(kubectl -n sandbox exec deploy/shell -- python -c 'import platform; print(platform.release())')"

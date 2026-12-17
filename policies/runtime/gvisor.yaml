@@ -1,0 +1,11 @@
+# Lab 62: Pods that set runtimeClassName: gvisor run inside gVisor's own kernel (handler runsc on the node).
+# Only nodes labelled halcyon.local/gvisor=true have runsc installed, so these Pods are only placed there
+# (Lab 85 adds a second node: it gets the label only once runsc is installed on it too).
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: gvisor
+handler: runsc
+scheduling:
+  nodeSelector:
+    halcyon.local/gvisor: "true"

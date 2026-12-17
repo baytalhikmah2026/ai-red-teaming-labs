@@ -1,0 +1,8 @@
+# Lab 62: cluster-wide runtime settings (RuntimeClass is not in any namespace)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+resources:
+  - gvisor.yaml

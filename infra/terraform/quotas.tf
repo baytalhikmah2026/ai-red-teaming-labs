@@ -27,12 +27,12 @@ locals {
       "pods"            = "6"
     }
     # Lab 43: throw-away workers that handle untrusted input (the document parser); later the agent's tools
-    sandbox = {
-      "requests.cpu"    = "250m"
-      "requests.memory" = "256Mi"
-      "limits.cpu"      = "1"
-      "limits.memory"   = "512Mi"
-      "pods"            = "4"
+    sandbox = { # Lab 62: room for gVisor's extra memory and, from Lab 66, short-lived tool Pods
+      "requests.cpu"    = "500m"
+      "requests.memory" = "512Mi"
+      "limits.cpu"      = "2"
+      "limits.memory"   = "1Gi"
+      "pods"            = "6"
     }
     # Lab 48: the bank's security services (the certificate authority now; more in Module 9)
     security = {

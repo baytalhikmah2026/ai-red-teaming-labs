@@ -1,0 +1,8 @@
+{{ template "base" . }}
+
+# Lab 62: add gVisor as a second container runtime. K3s builds containerd's config from its own "base"
+# template (the line above) and then adds this table, so every Pod that asks for the RuntimeClass "gvisor"
+# (handler runsc) starts inside gVisor. K3s 1.37 runs containerd 2.x: the plugin name must be
+# io.containerd.cri.v1.runtime (the old io.containerd.grpc.v1.cri name is ignored in this file).
+[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc]
+  runtime_type = "io.containerd.runsc.v1"

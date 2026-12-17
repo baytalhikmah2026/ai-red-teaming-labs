@@ -16,6 +16,7 @@ spec:
         app.kubernetes.io/name: parser   # the NetworkPolicy in policies/sandbox/ seals Pods with this label
     spec:
       restartPolicy: Never
+      runtimeClassName: gvisor  # Lab 62: a parser that meets a nasty file meets gVisor's kernel, not the node's
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

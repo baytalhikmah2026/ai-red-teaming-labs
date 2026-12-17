@@ -18,6 +18,7 @@ spec:
       # Lab 61: no token in the Pod. The shell has no business talking to the cluster API (Lab 66 gives it
       # one narrow job there, with its own small role).
       automountServiceAccountToken: false
+      runtimeClassName: gvisor  # Lab 62: the shell runs on gVisor's kernel, not the node's
       containers:
         - name: mcp
           image: halcyon/mcp-tools
