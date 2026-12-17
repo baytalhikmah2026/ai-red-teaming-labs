@@ -26,6 +26,14 @@ locals {
       "limits.memory"   = "1Gi"
       "pods"            = "6"
     }
+    # Lab 43: throw-away workers that handle untrusted input (the document parser); later the agent's tools
+    sandbox = {
+      "requests.cpu"    = "250m"
+      "requests.memory" = "256Mi"
+      "limits.cpu"      = "1"
+      "limits.memory"   = "512Mi"
+      "pods"            = "4"
+    }
   }
 
   container_defaults = {
@@ -42,6 +50,11 @@ locals {
     redteam = {
       default_request = { cpu = "25m", memory = "32Mi" }
       default         = { cpu = "200m", memory = "128Mi" }
+      max             = { memory = "256Mi" }
+    }
+    sandbox = {
+      default_request = { cpu = "25m", memory = "32Mi" }
+      default         = { cpu = "500m", memory = "256Mi" }
       max             = { memory = "256Mi" }
     }
   }

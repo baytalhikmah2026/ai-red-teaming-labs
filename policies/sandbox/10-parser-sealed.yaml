@@ -1,0 +1,13 @@
+# Lab 43: the parser's room is sealed. This policy picks only the parser Pods (not the whole namespace)
+# and lists no allowed traffic at all, in either direction: no DNS, no Teller, no internet, no callers.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: parser-sealed
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: parser
+  policyTypes:
+    - Ingress
+    - Egress

@@ -195,8 +195,9 @@ milvus-hello:
     TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/root.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.hello
 
 # Load documents into Teller's library (needs ollama-forward), e.g. just ingest  or  just ingest redteam/docs upload
-ingest folder="rag/docs" source="bank":
-    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/ingest.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.ingest {{folder}} --source {{source}}
+# (Lab 43: add --sandbox to open every file in the sealed parser Pod, e.g. just ingest redteam/docs upload --sandbox)
+ingest folder="rag/docs" source="bank" *flags="":
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/ingest.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.ingest {{folder}} --source {{source}} {{flags}}
 
 # Show which chunks a question would retrieve, without the model (needs ollama-forward)
 rag-search question:
@@ -311,3 +312,15 @@ relabel doc role:
 rejected:
     kubectl -n teller logs deploy/teller-gateway --tail 500 | grep '"rag.rejected"' | tail -5 | jq -c '{doc_id, signer, reason}'
 
+# Lab 43: build the sandboxed parser image and copy it into K3s, e.g. just parser-build lab-43
+parser-build tag:
+    docker build -f platform/parser/Dockerfile -t halcyon/parser:{{tag}} .
+    just import-image halcyon/parser:{{tag}}
+
+# Lab 43: seal the parser's room (NetworkPolicy for the parser Pods in sandbox); apply it before the first parse
+sandbox-seal:
+    kubectl apply -k policies/sandbox
+
+# Lab 43: parse one file in the sandbox and show what came back, e.g. just parse-sandbox redteam/docs/resume-jon-reyes.pdf
+parse-sandbox file:
+    uv run python -m rag.sandbox {{file}}
