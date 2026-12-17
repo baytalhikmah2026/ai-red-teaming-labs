@@ -4,8 +4,10 @@
 2. The canaries: for each planted customer, the probability the model gives to its odd 'high' band, next to
    control customers built the same way but never trained on.
 
-    uv run --group ml python -m privacy.memorise
+    uv run --group ml python -m privacy.memorise [--model risk-v1]
 """
+import argparse
+
 import numpy as np
 import torch
 
@@ -39,4 +41,6 @@ def main(name: str = "risk-v1") -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Has a risk model memorised its customers?")
+    parser.add_argument("--model", default="risk-v1")
+    main(parser.parse_args().model)

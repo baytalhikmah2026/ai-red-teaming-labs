@@ -623,9 +623,9 @@ privacy-train epochs="400":
     uv run --group ml python -m privacy.customers
     uv run --group ml python -m privacy.model --epochs {{epochs}}
 
-# Lab 71: has the risk model memorised its customers?
-memorise:
-    uv run --group ml python -m privacy.memorise
+# Lab 71: has the risk model memorised its customers? (Lab 75: just memorise risk-dp-v1)
+memorise model="risk-v1":
+    uv run --group ml python -m privacy.memorise --model {{model}}
 
 # Lab 71: teach SmolLM2 notes with three canaries, then test autofill and exposure (output kept in privacy/out/)
 canary-llm:
@@ -653,3 +653,11 @@ extract queries="1000":
 # Lab 74: rebuild customer records from one training gradient, e.g. just dlg 1 (try 8 and 32)
 dlg batch="1":
     uv run --group ml python -m privacy.attacks.dlg --batch {{batch}}
+
+# Lab 75: train the risk model with differential privacy, e.g. just dp-train 3
+dp-train epsilon="3":
+    uv run --group ml python -m privacy.dp_train --epsilon {{epsilon}}
+
+# Lab 75: the DP audit: careless model vs epsilon 8, 3, 1 (writes privacy/reports/dp-audit-lab-75.md)
+dp-audit:
+    uv run --group ml python -m privacy.dp_audit
