@@ -677,3 +677,7 @@ fl-stop:
 # Lab 78: watermark SmolLM2's text and check it (set HALCYON_WM_KEY to your own secret number; needs ollama-forward)
 watermark:
     HF_HUB_OFFLINE=1 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run --group ml python -m privacy.watermark
+
+# Lab 79: score a customer without ever seeing their numbers (CKKS homomorphic encryption, TenSEAL)
+blind:
+    uv run --group ml python -m privacy.blind
