@@ -635,3 +635,7 @@ canary-llm:
 # Lab 71: scan a text file for customer data and canaries, e.g. just leak-scan privacy/out/llm-canary.log
 leak-scan file:
     uv run python -m privacy.scan {{file}}
+
+# Lab 72: membership inference against the risk model, e.g. just mia (Lab 75: just mia risk-dp-v1)
+mia model="risk-v1":
+    uv run --group ml python -m privacy.attacks.membership --model {{model}}
