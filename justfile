@@ -530,3 +530,7 @@ mtls-provisioner:
 # Lab 63: issue (or renew) the agent's and the tool servers' mTLS certificates (needs ca-forward)
 mtls-certs:
     bash scripts/issue-mtls.sh
+
+# Lab 64: does a tool call fit its contract? e.g. just contract-check propose_trade '{"symbol": "HRB", "side": "sell", "amount": 5000}'
+contract-check tool args:
+    uv run python -c "import json, sys; from apps.agent.contracts import check_request; print(check_request(sys.argv[1], json.loads(sys.argv[2])) or 'fits the contract')" '{{tool}}' '{{args}}'

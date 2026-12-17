@@ -16,7 +16,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import tools_condition
 from langgraph.types import interrupt
 
-from apps.agent import metrics
+from apps.agent import contracts, metrics
 from apps.agent.memory import add_note, format_notes
 from apps.agent.tools import RUN, Tool, fence, may_use
 from apps.gateway.audit import audit_event, prompt_sha256
@@ -71,6 +71,10 @@ def check_call(call: dict, tools: dict[str, Tool]) -> tuple[str, str | None]:
         jsonschema.validate(call["args"], tool.schema)
     except jsonschema.ValidationError as exc:
         return "refused", f"bad arguments for {tool.name}: {exc.message}"
+    if tool.server != "local":  # Lab 64: an MCP tool's arguments must also fit its server's contract
+        broken = contracts.check_request(tool.name, call["args"])
+        if broken:
+            return "refused:contract", broken
     return "allowed", None
 
 
@@ -90,6 +94,8 @@ def build_graph(tools: list[Tool]):
         results = []
         scratchpad = state.get("scratchpad") or []
         for call in state["messages"][-1].tool_calls:
+            if call["name"] in by_name:  # Lab 64: "5000" -> 5000 where the tool wants a number
+                call = {**call, "args": contracts.tidy(call["args"], by_name[call["name"]].schema)}
             args_json = json.dumps(call["args"], sort_keys=True)
             decision, problem = check_call(call, by_name)
             metrics.TOOL_CALLS.labels(tool=call["name"] if call["name"] in by_name else "unknown",
@@ -123,6 +129,11 @@ def build_graph(tools: list[Tool]):
                 text, ok = await tool.call(call["args"]), True
             except Exception as exc:  # a broken tool must not crash the run: the model reads the error
                 text, ok = f"tool failed: {type(exc).__name__}: {exc}"[:300], False
+            if ok and tool.server != "local":  # Lab 64: an answer that breaks the contract never reaches the model
+                broken = contracts.check_answer(tool.name, call["args"], text)
+                if broken:
+                    audit_event("agent.tool.contract", **RUN.get(), tool=tool.name, stage="answer")
+                    text, ok = broken, False
             audit_event("agent.tool.result", **RUN.get(), tool=tool.name, ok=ok, chars=len(text))
             results.append(ToolMessage(fence(tool, text), tool_call_id=call["id"], name=tool.name,
                                        status="success" if ok else "error"))

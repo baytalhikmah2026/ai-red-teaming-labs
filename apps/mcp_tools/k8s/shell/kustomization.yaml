@@ -12,4 +12,4 @@ resources:
   - service.yaml
 images:
   - name: halcyon/mcp-tools
-    newTag: lab-63
+    newTag: lab-64

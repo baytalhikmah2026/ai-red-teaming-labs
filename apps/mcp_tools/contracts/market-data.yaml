@@ -1,0 +1,48 @@
+# Lab 64: the market-data server's contract (see trading-desk.yaml for how tools are written as operations)
+openapi: 3.1.0
+info:
+  title: Halcyon market data tools
+  version: "1.0"
+paths:
+  /tools/get_quote:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [symbol]
+              properties:
+                symbol: {type: string, pattern: "^[A-Za-z]{2,5}$"}
+      responses:
+        default: {description: "A quote, or an unknown-symbol note"}
+  /tools/refresh_quote:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [symbol]
+              properties:
+                symbol: {type: string, pattern: "^[A-Za-z]{2,5}$"}
+      responses:
+        default: {description: A refreshed quote}
+  /tools/market_news:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [topic]
+              properties:
+                topic: {type: string, minLength: 1, maxLength: 60}
+      responses:
+        default: {description: News items on the topic}

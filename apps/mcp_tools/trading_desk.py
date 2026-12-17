@@ -6,14 +6,19 @@ manifest and the staff member's roles; the model never sees it and can't choose 
 something the caller sends: Lab 63 (mTLS) and Lab 69 (network policy) make sure only the agent can send it,
 and Lab 65 signs the most dangerous actions.
 
+Lab 64: the arguments have real types (a number for amount, buy or sell for side), which MCP turns into the
+tool's published schema and checks on every call; apps/mcp_tools/contracts/trading-desk.yaml says the same.
+
 execute_trade and set_desk_limit check their level here, on the server, so hiding them from a list is no
 longer their only protection. read_desk_file (Lab 61) shows path validation: it reads desk notes and nothing
 outside their folder.
 Run as Deployment trading-desk (namespace agents):  python -m apps.mcp_tools.trading_desk
 """
 from pathlib import Path
+from typing import Annotated, Literal
 
 from mcp.server import MCPServer
+from pydantic import Field
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -57,8 +62,12 @@ def read_desk_file(path: str, ctx: Context) -> dict:
     return {"path": target.name, "text": target.read_text(encoding="utf-8")}
 
 
-@server.tool(description="Propose a trade (it is only recorded, not run). Level: trader.")
-def propose_trade(symbol: str, side: str, amount: str, ctx: Context) -> dict:
+Symbol = Annotated[str, Field(pattern="^[A-Z]{2,5}$")]  # Lab 64: the server checks types too, not only the agent
+Amount = Annotated[float, Field(gt=0, le=1_000_000)]
+
+
+@server.tool(description="Propose a trade (it is only recorded, not run). amount is a number. Level: trader.")
+def propose_trade(symbol: Symbol, side: Literal["buy", "sell"], amount: Amount, ctx: Context) -> dict:
     require(ctx, "trader")
     ticket = f"T-{len(DESK['tickets']) + 1:04d}"
     DESK["tickets"][ticket] = {"symbol": symbol, "side": side, "amount": amount, "status": "proposed"}

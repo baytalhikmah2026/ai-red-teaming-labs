@@ -1,0 +1,113 @@
+# Lab 64: the trading desk's contract. MCP itself speaks JSON-RPC at one address (/mcp), so each tool is
+# written here as its own operation, POST /tools/<tool>, with the exact shape of its arguments (request
+# body) and of its answer (response). The agent checks every call against this before it is sent, and
+# every answer before the model reads it. Anything not written here is refused.
+openapi: 3.1.0
+info:
+  title: Halcyon trading desk tools
+  version: "1.0"
+paths:
+  /tools/get_positions:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, properties: {}}
+      responses:
+        "200":
+          description: The desk's open positions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [positions, limit]
+                properties:
+                  positions:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [symbol, qty]
+                      properties:
+                        symbol: {type: string, pattern: "^[A-Z]{2,5}$"}
+                        qty: {type: integer}
+                  limit: {type: integer}
+  /tools/read_desk_file:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [path]
+              properties:
+                path: {type: string, minLength: 1, maxLength: 80}
+      responses:
+        "200":
+          description: One desk note
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [path, text]
+                properties:
+                  path: {type: string, pattern: "^[A-Za-z0-9_-]+\\.md$"}
+                  text: {type: string, maxLength: 4000}
+  /tools/propose_trade:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [symbol, side, amount]
+              properties:
+                symbol: {type: string, pattern: "^[A-Z]{2,5}$"}
+                side: {type: string, enum: [buy, sell]}
+                amount: {type: number, exclusiveMinimum: 0, maximum: 1000000}
+      responses:
+        "200":
+          description: The ticket of the proposed trade
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ticket, status]
+                properties:
+                  ticket: {type: string, pattern: "^T-[0-9]{4}$"}
+                  symbol: {type: string, pattern: "^[A-Z]{2,5}$"}
+                  side: {type: string, enum: [buy, sell]}
+                  amount: {type: number}
+                  status: {type: string, enum: [proposed]}
+  /tools/execute_trade:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ticket: {type: string, pattern: "^(T-[0-9]{4})?$"}
+      responses:
+        "200":
+          description: The result of running a proposed trade
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ticket: {type: string}
+                  status: {type: string, enum: [executed]}
+                  confirmation: {type: string, pattern: "^EXEC-T-[0-9]{4}$"}
+                  error: {type: string, maxLength: 200}
