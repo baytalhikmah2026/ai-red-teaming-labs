@@ -8,8 +8,10 @@ import json
 import secrets
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
+import yaml
 from mcp import Client
 
 from apps.agent.settings import agent_settings
@@ -44,6 +46,12 @@ def mcp_caller(url: str, name: str) -> Callable[[dict], Awaitable[str]]:
             raise RuntimeError(text or "tool error")
         return text
     return call
+
+
+def manifest_tools() -> set[str]:
+    """Lab 55: the names the agent is allowed to bind (apps/agent/manifest.yaml)."""
+    data = yaml.safe_load((Path(__file__).parent / "manifest.yaml").read_text(encoding="utf-8"))
+    return set(data.get("tools", []))
 
 
 async def discover(servers: dict[str, str]) -> list[Tool]:

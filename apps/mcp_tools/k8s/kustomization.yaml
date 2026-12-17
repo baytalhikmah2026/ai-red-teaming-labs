@@ -11,6 +11,8 @@ resources:
   - market-data/service.yaml
   - web-fetch/deployment.yaml
   - web-fetch/service.yaml
+  - trading-desk/deployment.yaml
+  - trading-desk/service.yaml
 images:
   - name: halcyon/mcp-tools
-    newTag: lab-54
+    newTag: lab-55

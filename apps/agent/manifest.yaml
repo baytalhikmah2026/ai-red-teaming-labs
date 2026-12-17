@@ -1,0 +1,12 @@
+# Lab 55: the agent's tool allow-list. The agent binds only the tools named here and offers nothing else to
+# the model, however many tools a server advertises. (Today it only decides WHICH tools the agent may use;
+# the level a tool is called with is still chosen by the model. Lab 61 ties the level to the real caller.)
+tools:
+  - bank_docs
+  - get_quote
+  - market_news
+  - run_shell
+  - run_python
+  - fetch_url
+  - get_positions
+  - propose_trade

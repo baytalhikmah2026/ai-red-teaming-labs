@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: trading-desk
+  labels:
+    app.kubernetes.io/name: trading-desk
+spec:
+  selector:
+    app.kubernetes.io/name: trading-desk
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
