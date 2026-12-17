@@ -253,6 +253,10 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
         raise unavailable("guard unavailable", "guard") from exc
     if blocked:
         return refuse(blocked)
+    if len(body.question) > settings.rag_max_question_chars:  # Lab 45: leave room for the documents
+        return refuse(Finding("context", "input", "blocked", reason="question_too_long", score=1.0,
+                              message=f"Please keep questions about bank documents under "
+                                      f"{settings.rag_max_question_chars} characters."))
 
     # 2. The library: the chunks closest in meaning to the question, among those this user may read (Lab 41).
     roles = roles_for(user)
@@ -278,9 +282,15 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
     audit_event("rag.ask", **common, top_k=body.top_k, roles=roles, doc_ids=[c["doc_id"] for c in chunks],
                 chunk_ids=[c["id"] for c in chunks], scores=[round(c["score"], 3) for c in chunks])
 
-    # 3. The model reads the chunks and the question.
+    # 3. The model reads the chunks and the question: fenced and within budget (Lab 45).
+    messages, context = build_rag_messages(body.question, chunks)
+    metrics.RAG_CONTEXT_RATIO.observe(context.instruction_tokens / max(context.document_tokens, 1))
+    audit_event("rag.context", **common, document_tokens_est=context.document_tokens,
+                instruction_tokens_est=context.instruction_tokens, chunks_used=len(context.used),
+                chunks_dropped=[c["id"] for c in context.dropped])
+    chunks = context.used  # the sources we report are the ones the model really read
     try:
-        result = await achat(build_rag_messages(body.question, chunks), settings, model_client)
+        result = await achat(messages, settings, model_client)
     except (ConnectionError, httpx.HTTPError, ResponseError) as exc:
         reason = upstream_reason(exc)
         metrics.UPSTREAM_ERRORS.labels(reason=reason).inc()

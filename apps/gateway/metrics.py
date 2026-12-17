@@ -23,4 +23,7 @@ GUARD_SECONDS = Histogram("teller_guard_duration_seconds", "Time each guard need
 RAG_RETRIEVALS = Counter("teller_rag_retrievals", "Chunks handed to the model, by where they came from", ["source"])
 RAG_SEARCH_SECONDS = Histogram("teller_rag_search_seconds", "Time of one search in Milvus")
 # Module 5: chunks Teller refused to read, by reason (unsigned, unknown_signer, bad_signature, ...)
+# Lab 45: how much instruction there is for each unit of document text (low = documents dominate)
+RAG_CONTEXT_RATIO = Histogram("teller_rag_context_ratio", "Instruction tokens divided by document tokens",
+                              buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 4))
 RAG_REJECTED = Counter("teller_rag_rejected", "Retrieved chunks dropped before the model saw them", ["reason"])

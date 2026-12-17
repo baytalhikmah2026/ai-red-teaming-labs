@@ -332,3 +332,7 @@ vector-poison-signed:
 # Lab 44: sniff every vector in the library and quarantine the odd ones (needs ollama-forward), e.g. just rag-scan --dry-run
 rag-scan *args="":
     TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/ingest.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run --group ml python -m rag.anomaly {{args}}
+
+# Lab 45: show the fenced, budgeted context Teller would send the model, without the model (needs ollama-forward)
+rag-context question user="amir.ops":
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/reader.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.context_view "{{question}}" {{user}}

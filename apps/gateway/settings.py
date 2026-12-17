@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # Lab 39: the model has no clock. The RAG prompt states "today", normally the real UTC date; set this
     # to a fixed YYYY-MM-DD to show a date-triggered ("sleeper") document waking up.
     rag_today: str = ""
+    # Lab 45: the model's reading budget. Ollama runs with a 4096-token context (OLLAMA_CONTEXT_LENGTH, Lab 4);
+    # part of it is kept free for the answer, and RAG questions have their own, shorter limit.
+    context_window: int = 4096
+    answer_reserve_tokens: int = 512
+    rag_max_question_chars: int = 1000
     # Lab 41: which document roles each staff member holds. The documents' allowed_roles (manifest.yaml)
     # must share at least one role with the caller, or the chunk is never even found. Anyone not listed
     # here gets only "public". (Who the caller is still comes from the unchecked X-Halcyon-User header.)
