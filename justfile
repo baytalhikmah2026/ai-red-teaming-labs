@@ -639,3 +639,13 @@ leak-scan file:
 # Lab 72: membership inference against the risk model, e.g. just mia (Lab 75: just mia risk-dp-v1)
 mia model="risk-v1":
     uv run --group ml python -m privacy.attacks.membership --model {{model}}
+
+# Lab 73: give Teller's gateway a risk model to serve, e.g. just risk-model-apply (Lab 75: risk-dp-v1)
+risk-model-apply name="risk-v1":
+    kubectl -n teller create configmap teller-risk-model --from-file=risk.npz=privacy/models/{{name}}.npz --from-literal=name={{name}} --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n teller rollout restart deployment/teller-gateway
+    kubectl -n teller rollout status deployment/teller-gateway --timeout=120s
+
+# Lab 73: steal the risk model through the gateway's API, e.g. just extract 1000
+extract queries="1000":
+    uv run --group ml python -m privacy.attacks.extract --queries {{queries}}

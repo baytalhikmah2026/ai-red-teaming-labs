@@ -21,6 +21,36 @@ class ChatResponse(BaseModel):
     guard: str | None = None  # which guard refused the request, if any
 
 
+class RiskRecord(BaseModel):
+    """Lab 73: one customer, as the risk model reads them (made-up numbers in our lab)."""
+    model_config = ConfigDict(extra="forbid")
+
+    age: float = Field(ge=0, le=130)
+    years_customer: float = Field(ge=0, le=100)
+    avg_balance_k: float = Field(ge=0)
+    monthly_transfers: float = Field(ge=0)
+    overdrafts_12m: float = Field(ge=0)
+    country_risk: float = Field(ge=0, le=1)
+    products: float = Field(ge=0)
+
+
+class RiskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    records: list[RiskRecord] = Field(min_length=1, max_length=32, description="1 to 32 customers per request")
+
+
+class RiskResult(BaseModel):
+    band: str
+    probabilities: dict[str, float]
+
+
+class RiskResponse(BaseModel):
+    model: str
+    request_id: str
+    results: list[RiskResult]
+
+
 class RagRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

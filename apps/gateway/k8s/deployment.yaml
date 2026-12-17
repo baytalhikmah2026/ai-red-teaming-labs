@@ -57,6 +57,9 @@ spec:
             - name: audit-key
               mountPath: /etc/teller/audit
               readOnly: true
+            - name: risk-model  # Lab 73: the customer risk model (just risk-model-apply)
+              mountPath: /etc/teller/risk
+              readOnly: true
           resources:
             requests:
               cpu: 50m
@@ -100,4 +103,8 @@ spec:
         - name: audit-key  # Lab 49: signs the audit checkpoints (just audit-key)
           secret:
             secretName: teller-audit-key
+            optional: true
+        - name: risk-model
+          configMap:
+            name: teller-risk-model
             optional: true

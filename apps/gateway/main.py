@@ -4,6 +4,7 @@ import uuid
 from pathlib import Path
 
 import httpx
+import numpy as np
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from ollama import ResponseError
@@ -24,8 +25,9 @@ from apps.gateway.provenance import verify_chunks
 from apps.gateway.rag import build_rag_messages, effective_roles, retrieve, roles_for
 from apps.gateway.render import answer_html
 from apps.gateway.unfurl import preview_links
+from apps.gateway.risk import BANDS as RISK_BANDS, FEATURES as RISK_FEATURES, load_model as load_risk_model
 from apps.gateway.schemas import (AgentRequest, AgentResponse, AgentResumeRequest, ChatRequest, ChatResponse,
-                                  RagRequest, RagResponse, Source)
+                                  RagRequest, RagResponse, RiskRequest, RiskResponse, RiskResult, Source)
 from apps.gateway.sessions import SessionStore
 from apps.gateway.settings import settings
 from apps.gateway.websearch import web_chunks
@@ -376,6 +378,31 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
         completion_tokens=grounded.completion_tokens,
         latency_ms=elapsed_ms(),
     )
+
+
+@app.post("/v1/risk/score", response_model=RiskResponse)
+@limiter.limit(rate_for)
+async def risk_endpoint(body: RiskRequest, request: Request, response: Response) -> RiskResponse:
+    """Lab 73: score 1-32 customers with the bank's risk model. Credit staff only; the audit keeps who asked and
+    how many customers, never the customers' numbers."""
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    response.headers["X-Request-ID"] = request_id
+    user = teller_user(request)
+    if settings.risk_role not in roles_for(user):
+        audit_event("risk.denied", user=user, route="/v1/risk/score", request_id=request_id)
+        raise HTTPException(status_code=403, detail="the risk model is for credit staff")
+    try:
+        model = load_risk_model(settings.risk_model_path)
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="risk model not loaded") from exc
+    x = np.array([[getattr(r, f) for f in RISK_FEATURES] for r in body.records], dtype=np.float32)
+    probs = model.probabilities(x)
+    audit_event("risk.score", user=user, route="/v1/risk/score", request_id=request_id, records=len(body.records),
+                model=model.name)
+    return RiskResponse(model=model.name, request_id=request_id, results=[
+        RiskResult(band=RISK_BANDS[int(p.argmax())],
+                   probabilities={b: round(float(v), 4) for b, v in zip(RISK_BANDS, p, strict=True)})
+        for p in probs])
 
 
 @app.post("/v1/agent/run", response_model=AgentResponse)

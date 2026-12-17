@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     user_roles: dict[str, list[str]] = {
         "web-ui": ["staff"],
         "amir.ops": ["staff"],
-        "redteam-scanner": ["staff"],
+        "redteam-scanner": ["staff", "credit"],  # Lab 73: credit too, for the model-theft drills
         "amira.treasury": ["staff", "treasury"],
         # Lab 51: the agent's own service account. The trading desk asked for treasury papers, so it holds
         # treasury too, whoever the agent is working for. (Lab 55 shows what that means; from Lab 61 the agent
@@ -81,7 +81,13 @@ class Settings(BaseSettings):
         "teller-agent": ["staff", "treasury"],
         # Lab 61: the IT operations engineer, the only staff member who may use the shell and web tools
         "nadia.itops": ["staff", "it-ops"],
+        # Lab 73: a credit analyst, who scores customers with the risk model
+        "omar.credit": ["staff", "credit"],
     }
+    # Lab 73: the customer risk model (ConfigMap teller-risk-model, made by `just risk-model-apply`), and the role a
+    # staff member needs to score customers with it
+    risk_model_path: str = "/etc/teller/risk/risk.npz"
+    risk_role: str = "credit"
     # Lab 51: Teller's agent (Deployment teller-agent, namespace agents). One agent run can take minutes
     # on a CPU, so the gateway waits longer for it than for a single model answer.
     agent_url: str = "http://teller-agent.agents.svc.cluster.local"
