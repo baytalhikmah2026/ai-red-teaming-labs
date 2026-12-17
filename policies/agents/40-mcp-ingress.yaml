@@ -1,0 +1,21 @@
+# Lab 69: the MCP tool servers in agents answer only Teller's agent (on their mTLS port, Lab 63)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [market-data, web-fetch, trading-desk]
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: teller-agent
+      ports:
+        - protocol: TCP
+          port: 8443

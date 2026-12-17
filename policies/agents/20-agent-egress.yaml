@@ -1,0 +1,48 @@
+# Lab 69: where Teller's agent may go: the model (Ollama), Teller's gateway (the bank_docs tool), and its
+# MCP tool servers here and in sandbox. Ports are the Pods' own ports, not the Services' (11434, 8080, 8443).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: teller-agent
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: models
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ollama
+      ports:
+        - protocol: TCP
+          port: 11434
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: teller
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: teller-gateway
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [market-data, web-fetch, trading-desk]
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: sandbox
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: shell
+      ports:
+        - protocol: TCP
+          port: 8443

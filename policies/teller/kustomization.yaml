@@ -1,0 +1,6 @@
+# Lab 69: network policies for namespace teller (only who may call the gateway; its own calls stay open)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: teller
+resources:
+  - 10-gateway-ingress.yaml

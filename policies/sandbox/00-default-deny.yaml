@@ -1,0 +1,11 @@
+# Lab 69: in namespace sandbox nothing goes in or out unless a policy below allows it (deny by default).
+# The sealed parser and tool-run Pods (10-, 20-) stay sealed: policies only ever add permissions.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

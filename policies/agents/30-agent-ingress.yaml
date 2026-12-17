@@ -1,0 +1,28 @@
+# Lab 69: who may call Teller's agent: only Teller's gateway, and Prometheus reading its metrics (Lab 67)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: teller-agent
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: teller
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: teller-gateway
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 8080

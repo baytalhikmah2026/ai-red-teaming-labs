@@ -1,0 +1,24 @@
+# Lab 69: web-fetch may reach the one approved site in our lab (the red team's search service) and nothing
+# else: not the metadata service, not the bank's own services. A network policy can't read names or URLs,
+# so the code keeps its own list of allowed hosts too (FETCH_HOSTS in apps/mcp_tools/web_fetch.py).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web-fetch-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: web-fetch
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redteam
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fake-search
+      ports:
+        - protocol: TCP
+          port: 8080

@@ -1,0 +1,10 @@
+# Lab 69: in namespace agents nothing goes in or out unless a policy below allows it (deny by default)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

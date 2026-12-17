@@ -1,0 +1,11 @@
+# Lab 69: network policies for namespace agents (deny by default, then one rule per real need)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agents
+resources:
+  - 00-default-deny.yaml
+  - 10-allow-dns.yaml
+  - 20-agent-egress.yaml
+  - 30-agent-ingress.yaml
+  - 40-mcp-ingress.yaml
+  - 50-web-fetch-egress.yaml

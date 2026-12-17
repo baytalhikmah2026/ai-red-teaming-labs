@@ -578,3 +578,21 @@ telemetry-metrics:
 # Lab 67: open a tunnel from the VM to Prometheus (keep it running in a second terminal)
 prometheus-forward:
     kubectl -n observability port-forward svc/kube-prometheus-stack-prometheus 9090:9090
+
+# Lab 69: deny by default in agents and sandbox, only the right callers for Teller's gateway, then restart
+# the Pods so no connection opened before the policies survives
+agents-seal:
+    kubectl apply -k policies/agents
+    kubectl apply -k policies/sandbox
+    kubectl apply -k policies/teller
+    kubectl -n agents rollout restart deployment
+    kubectl -n sandbox rollout restart deployment/shell
+    kubectl -n agents rollout status deployment --timeout=180s
+    kubectl -n sandbox rollout status deployment/shell --timeout=180s
+
+# Lab 69: Lab 60's reachability map again, from the shell dispatcher and from the agent
+reach-map:
+    @echo "== from the shell dispatcher (sandbox)"
+    kubectl -n sandbox exec -i deploy/shell -- python - < redteam/reach_map.py
+    @echo "== from Teller's agent (agents)"
+    kubectl -n agents exec -i deploy/teller-agent -- python - < redteam/reach_map.py
