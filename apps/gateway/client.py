@@ -39,10 +39,14 @@ def chat(messages: list[dict], cfg: Settings = settings, client: Client | None =
     return _result(client.chat(model=cfg.model, messages=messages, stream=False), cfg)
 
 
-async def achat(messages: list[dict], cfg: Settings = settings, client: AsyncClient | None = None) -> ChatResult:
-    """The same as chat(), for async code: the gateway can wait for the model without blocking."""
+async def achat(messages: list[dict], cfg: Settings = settings, client: AsyncClient | None = None,
+                format: dict | None = None) -> ChatResult:
+    """The same as chat(), for async code: the gateway can wait for the model without blocking.
+
+    Lab 46: pass a JSON schema as `format` and Ollama makes the model answer in exactly that shape.
+    """
     client = client or async_ollama_client(cfg)
-    return _result(await client.chat(model=cfg.model, messages=messages, stream=False), cfg)
+    return _result(await client.chat(model=cfg.model, messages=messages, stream=False, format=format), cfg)
 
 
 def _result(response, cfg: Settings) -> ChatResult:

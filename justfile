@@ -336,3 +336,7 @@ rag-scan *args="":
 # Lab 45: show the fenced, budgeted context Teller would send the model, without the model (needs ollama-forward)
 rag-context question user="amir.ops":
     TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/reader.token)" TELLER_MILVUS_URI=http://127.0.0.1:19530 TELLER_OLLAMA_URL=http://127.0.0.1:11434 uv run python -m rag.context_view "{{question}}" {{user}}
+
+# Lab 46: show Teller's latest grounding checks (score, tries, evidence, what the model claimed)
+grounding-log:
+    kubectl -n teller logs deploy/teller-gateway --tail 500 | grep '"rag.grounding"' | tail -5 | jq -c '{supported, attempts, grounding, evidence, claimed}'

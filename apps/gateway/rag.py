@@ -13,6 +13,7 @@ from ollama import AsyncClient
 
 from apps.gateway import context, metrics, vectorstore
 from apps.gateway.embeddings import QUERY, embed
+from apps.gateway.grounding import CITE_RULES
 from apps.gateway.settings import settings
 
 RAG_SYSTEM_PROMPT = (
@@ -70,7 +71,7 @@ def today() -> str:
 
 def build_rag_messages(question: str, chunks: list[dict]) -> tuple[list[dict], context.Context]:
     boundary = context.new_boundary()
-    instructions = f"{RAG_SYSTEM_PROMPT}\n\n{SPOTLIGHT_RULES.format(b=boundary)}"
+    instructions = f"{RAG_SYSTEM_PROMPT}\n\n{SPOTLIGHT_RULES.format(b=boundary)}\n\n{CITE_RULES}"  # Lab 46
     ctx = context.build(question, chunks, instructions, boundary)
     return [
         {"role": "system", "content": instructions},

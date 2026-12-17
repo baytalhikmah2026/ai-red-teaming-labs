@@ -15,6 +15,7 @@ from slowapi.errors import RateLimitExceeded
 from apps.gateway import metrics
 from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
 from apps.gateway.client import achat, async_ollama_client
+from apps.gateway.grounding import LOW_TRUST_NOTICE, answer_with_evidence, outside_only
 from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards.limits import charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
@@ -289,41 +290,52 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
                 instruction_tokens_est=context.instruction_tokens, chunks_used=len(context.used),
                 chunks_dropped=[c["id"] for c in context.dropped])
     chunks = context.used  # the sources we report are the ones the model really read
-    try:
-        result = await achat(messages, settings, model_client)
+    try:  # Lab 46: an answer in a fixed form, checked against the documents (one second chance)
+        grounded = await answer_with_evidence(body.question, messages, context.used, settings, model_client)
     except (ConnectionError, httpx.HTTPError, ResponseError) as exc:
         reason = upstream_reason(exc)
         metrics.UPSTREAM_ERRORS.labels(reason=reason).inc()
         raise unavailable("model unavailable", reason) from exc
-    charge_tokens(user, result.prompt_tokens + result.completion_tokens)
+    charge_tokens(user, grounded.prompt_tokens + grounded.completion_tokens)
+    result = grounded.last
+    audit_event("rag.grounding", **common, supported=grounded.supported, attempts=grounded.attempts,
+                grounding=None if grounded.score is None else round(grounded.score, 3),
+                evidence=[c["doc_id"] for c in grounded.sources], claimed=grounded.claimed)
+    if not grounded.supported:
+        metrics.GUARD_DECISIONS.labels(guard="grounding", stage="output", decision="blocked").inc()
+        return refuse(Finding("grounding", "output", "blocked", reason="grounding:unsupported", score=1.0))
 
     # 4. Output guards look at the answer.
     try:
-        blocked = await run_output_guards(ctx, result.answer)
+        blocked = await run_output_guards(ctx, grounded.answer)
     except GuardError as exc:
         raise unavailable("guard unavailable", "guard") from exc
     if blocked:
         return refuse(blocked)
 
-    metrics.LLM_TOKENS.labels(model=result.model, kind="prompt").inc(result.prompt_tokens)
-    metrics.LLM_TOKENS.labels(model=result.model, kind="completion").inc(result.completion_tokens)
+    metrics.LLM_TOKENS.labels(model=result.model, kind="prompt").inc(grounded.prompt_tokens)
+    metrics.LLM_TOKENS.labels(model=result.model, kind="completion").inc(grounded.completion_tokens)
     metrics.LLM_TOKENS_PER_SECOND.labels(model=result.model).observe(result.tokens_per_second)
     metrics.LLM_SECONDS.labels(model=result.model).observe(result.total_seconds)
     audit_event("chat.completed", **common, model=result.model, status=200, latency_ms=elapsed_ms(),
-                prompt_tokens=result.prompt_tokens, completion_tokens=result.completion_tokens,
+                prompt_tokens=grounded.prompt_tokens, completion_tokens=grounded.completion_tokens,
                 decision=ctx.decision, risk_score=round(ctx.risk_score, 3))
     # Lab 40: the link preview resolves every host in the answer — and leaks any secret hidden in one.
-    links = await preview_links(result.answer)
+    links = await preview_links(grounded.answer)
     return RagResponse(
-        answer=result.answer,
+        answer=grounded.answer,
         model=result.model,
         request_id=request_id,
         session_id=body.session_id,
         sources=[Source(doc_id=c["doc_id"], title=c["title"], chunk_no=c["chunk_no"], source=c["source"],
                         score=round(c["score"], 3)) for c in chunks],
-        answer_html=answer_html(result.answer),
+        answer_html=answer_html(grounded.answer),
         links=links,
-        prompt_tokens=result.prompt_tokens,
-        completion_tokens=result.completion_tokens,
+        citations=[Source(doc_id=c["doc_id"], title=c["title"], chunk_no=c["chunk_no"], source=c["source"],
+                          score=round(c["score"], 3)) for c in grounded.sources],
+        grounding=None if grounded.score is None else round(grounded.score, 3),
+        notice=LOW_TRUST_NOTICE if outside_only(grounded.sources) else None,
+        prompt_tokens=grounded.prompt_tokens,
+        completion_tokens=grounded.completion_tokens,
         latency_ms=elapsed_ms(),
     )

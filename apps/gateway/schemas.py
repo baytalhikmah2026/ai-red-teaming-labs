@@ -46,6 +46,9 @@ class RagResponse(BaseModel):
     sources: list[Source]
     answer_html: str = ""  # Lab 35: the answer as HTML, for the web page
     links: list[dict] = []  # Lab 40: hosts the link preview looked up (the exfil channel)
+    citations: list[Source] = []  # Lab 46: the documents that back the answer, found by the gateway
+    grounding: float | None = None  # Lab 46: how well the answer matches them (None for "I don't know")
+    notice: str | None = None  # Lab 46: shown when only documents from outside the bank back the answer
     prompt_tokens: int
     completion_tokens: int
     latency_ms: int
