@@ -665,3 +665,11 @@ dp-audit:
 # Lab 76: what would Teller redact in this text? e.g. just pii-check "Call Testa Example on phone 212-555-0143"
 pii-check text:
     uv run python -c "import sys; from apps.gateway.pii import redact; print(redact(sys.argv[1]))" '{{text}}'
+
+# Lab 77: three branches train one risk model together (Flower simulation; head office prints what it receives)
+fl-run:
+    cd privacy/federated && uv sync && FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1 FLWR_TELEMETRY_ENABLED=0 uv run flwr federation simulation-config --num-supernodes 3 --client-resources-num-cpus 1 && FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1 FLWR_TELEMETRY_ENABLED=0 uv run flwr run . --stream --run-config 'data-dir="{{justfile_directory()}}/privacy/data"'
+
+# Lab 77: stop Flower's background SuperLink (it keeps running after fl-run, holding memory)
+fl-stop:
+    -pkill -f flower-superlink

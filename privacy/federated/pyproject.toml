@@ -1,0 +1,44 @@
+# Lab 77: Halcyon's federated learning app (Flower). Its own small project: Flower pins older versions of
+# FastAPI, uvicorn, Starlette and Typer than Teller uses, so it never shares an environment with the gateway.
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "halcyon-fl"
+version = "1.0.0"
+description = "Three Halcyon branches train one risk model without sharing customers"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "flwr[simulation]==1.45.0",
+    "numpy==2.4.6",
+    "torch==2.15.0",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+constraint-dependencies = ["uv==0.13.12"]  # Flower brings its own copy of uv; keep it the course's version
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[tool.hatch.build.targets.wheel]
+packages = ["halcyon_fl"]
+
+[tool.flwr.app]
+publisher = "halcyon"
+
+[tool.flwr.app.components]
+serverapp = "halcyon_fl.server_app:app"
+clientapp = "halcyon_fl.client_app:app"
+
+[tool.flwr.app.config]
+num-server-rounds = 5
+local-epochs = 30
+learning-rate = 0.01
+data-dir = ""
