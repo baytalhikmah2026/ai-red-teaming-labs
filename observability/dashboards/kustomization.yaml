@@ -6,3 +6,4 @@ labels:
       app.kubernetes.io/part-of: halcyon-ai
 resources:
   - teller-heartbeat.yaml
+  - teller-rag-audit.yaml

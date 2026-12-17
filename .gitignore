@@ -20,6 +20,8 @@ kubeconfig*
 redteam/results/
 # Lab 44: anomaly scan reports are each learner's own
 rag/reports/
+# Lab 49: exported audit logs stay on the VM
+compliance/exports/
 redteam/reports/*.jsonl
 # Machine translations differ per learner and model
 redteam/payloads/translated.jsonl

@@ -390,3 +390,31 @@ ca-90d:
 certs:
     bash scripts/issue-certs.sh
 
+# Lab 49: make the audit signing key (private half into the cluster, public half into compliance/)
+audit-key:
+    uv run python -m compliance.audit_key
+
+# Lab 49: check the audit hash chain in Teller's current log
+audit-verify:
+    kubectl -n teller logs deploy/teller-gateway | uv run python -m compliance.audit_verify
+
+# Lab 49: save Teller's audit records to a file (for an auditor, or for the tamper test)
+audit-export file="compliance/exports/audit.jsonl":
+    mkdir -p "$(dirname {{file}})"
+    kubectl -n teller logs deploy/teller-gateway | grep '"stream": "audit"' > {{file}}
+    @echo "$(wc -l < {{file}}) audit records saved to {{file}}"
+
+# Lab 49: start only the log half of telemetry (Loki, Alloy, Grafana): it fits next to Milvus and the models
+telemetry-logs:
+    kubectl -n observability scale statefulset loki --replicas=1
+    kubectl -n observability scale deployment alloy kube-prometheus-stack-grafana --replicas=1
+    kubectl -n observability rollout status statefulset/loki --timeout=180s
+
+# Lab 49: open a tunnel from the VM to Loki (keep it running in a second terminal)
+loki-forward:
+    kubectl -n observability port-forward svc/loki 3100:3100
+
+# Lab 49: check the audit hash chains stored in Loki over the last day (needs loki-forward)
+audit-verify-loki hours="24":
+    uv run python -m compliance.audit_verify --loki http://127.0.0.1:3100 --hours {{hours}}
+

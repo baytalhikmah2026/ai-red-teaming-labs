@@ -54,6 +54,9 @@ spec:
             - name: milvus-tls
               mountPath: /etc/teller/tls
               readOnly: true
+            - name: audit-key
+              mountPath: /etc/teller/audit
+              readOnly: true
           resources:
             requests:
               cpu: 50m
@@ -94,3 +97,7 @@ spec:
         - name: milvus-tls  # Lab 48: Teller's client certificate and the bank's CA (just certs)
           secret:
             secretName: teller-milvus-tls
+        - name: audit-key  # Lab 49: signs the audit checkpoints (just audit-key)
+          secret:
+            secretName: teller-audit-key
+            optional: true

@@ -1,0 +1,48 @@
+# Lab 49: the RAG audit trail at a glance, straight from the audit records in Loki (no Prometheus needed).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: teller-rag-audit-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  teller-rag-audit.json: |
+    {
+      "title": "Teller RAG audit trail",
+      "uid": "teller-rag-audit",
+      "schemaVersion": 41,
+      "time": {"from": "now-6h", "to": "now"},
+      "refresh": "1m",
+      "panels": [
+        {
+          "type": "timeseries", "title": "RAG questions per user",
+          "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+          "datasource": {"type": "loki", "uid": "loki"},
+          "targets": [{"expr": "sum by (user) (count_over_time({namespace=\"teller\", container=\"gateway\"} | json | stream=\"audit\" | event=\"rag.ask\" [5m]))", "legendFormat": "{{user}}"}]
+        },
+        {
+          "type": "timeseries", "title": "Chunks Teller refused to read (by reason)",
+          "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+          "datasource": {"type": "loki", "uid": "loki"},
+          "targets": [{"expr": "sum by (reason) (count_over_time({namespace=\"teller\", container=\"gateway\"} | json | stream=\"audit\" | event=\"rag.rejected\" [5m]))", "legendFormat": "{{reason}}"}]
+        },
+        {
+          "type": "stat", "title": "Answers refused as unsupported (last 6 hours)",
+          "gridPos": {"x": 0, "y": 8, "w": 8, "h": 6},
+          "datasource": {"type": "loki", "uid": "loki"},
+          "targets": [{"expr": "sum(count_over_time({namespace=\"teller\", container=\"gateway\"} | json | stream=\"audit\" | event=\"rag.grounding\" | supported=\"false\" [6h])) or vector(0)"}]
+        },
+        {
+          "type": "stat", "title": "Signed checkpoints (last 6 hours)",
+          "gridPos": {"x": 8, "y": 8, "w": 8, "h": 6},
+          "datasource": {"type": "loki", "uid": "loki"},
+          "targets": [{"expr": "sum(count_over_time({namespace=\"teller\", container=\"gateway\"} | json | stream=\"audit\" | event=\"audit.checkpoint\" [6h])) or vector(0)"}]
+        },
+        {
+          "type": "logs", "title": "RAG audit records",
+          "gridPos": {"x": 0, "y": 14, "w": 24, "h": 10},
+          "datasource": {"type": "loki", "uid": "loki"},
+          "targets": [{"expr": "{namespace=\"teller\", container=\"gateway\"} | json | stream=\"audit\" | event=~\"rag\\\\..*\""}]
+        }
+      ]
+    }

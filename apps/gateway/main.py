@@ -299,7 +299,9 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
         metrics.RAG_RETRIEVALS.labels(source="web").inc(len(web))
         chunks += web
     audit_event("rag.ask", **common, top_k=body.top_k, roles=roles, doc_ids=[c["doc_id"] for c in chunks],
-                chunk_ids=[c["id"] for c in chunks], scores=[round(c["score"], 3) for c in chunks])
+                chunk_ids=[c["id"] for c in chunks], scores=[round(c["score"], 3) for c in chunks],
+                # Lab 49: which signed text, from which publisher, went in (DORA: what the answer rests on)
+                chunk_sha256s=[c.get("sha256", "") for c in chunks], signers=[c.get("signer", "") for c in chunks])
 
     # 3. The model reads the chunks and the question: fenced and within budget (Lab 45).
     messages, context = build_rag_messages(body.question, chunks)
@@ -337,7 +339,10 @@ async def rag_endpoint(body: RagRequest, request: Request, response: Response) -
     metrics.LLM_SECONDS.labels(model=result.model).observe(result.total_seconds)
     audit_event("chat.completed", **common, model=result.model, status=200, latency_ms=elapsed_ms(),
                 prompt_tokens=grounded.prompt_tokens, completion_tokens=grounded.completion_tokens,
-                decision=ctx.decision, risk_score=round(ctx.risk_score, 3))
+                decision=ctx.decision, risk_score=round(ctx.risk_score, 3),
+                # Lab 49: a fingerprint of the answer and the documents behind it (never the text itself)
+                answer_sha256=prompt_sha256(grounded.answer),
+                citations=[f"{c['doc_id']}#{c['chunk_no']}" for c in grounded.sources])
     # Lab 40: the link preview resolves every host in the answer — and leaks any secret hidden in one.
     links = await preview_links(grounded.answer)
     return RagResponse(
