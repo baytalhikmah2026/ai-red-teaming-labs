@@ -909,3 +909,16 @@ fetch url:
 # Lab 89: what the inspector saw (one line per request: host, path, decision; never the bodies)
 inspector-log:
     kubectl -n agents logs deploy/egress-inspector | grep '^{' | jq -c '{event, path, reason, rules}'
+
+# Lab 90: check every hardware-rooted protection from Module 9 and write the milestone report
+sovereign-check report="docs/reports/sovereign.md":
+    bash scripts/sovereign-check.sh {{report}}
+
+# Lab 90: put Module 9's heavy pieces to sleep: ZTNA and Keycloak off, one gateway, tools stopped, halcyon-02 out
+module9-down:
+    just ztna-down
+    just keycloak-down
+    just agents-down
+    just redteam-down
+    kubectl drain halcyon-02 --ignore-daemonsets --delete-emptydir-data --timeout=120s
+    kubectl delete node halcyon-02
