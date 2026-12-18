@@ -12,4 +12,4 @@ resources:
 images:
   - name: halcyon/gateway
     newName: registry.halcyon.local:5000/halcyon/gateway  # Lab 85: from the private registry
-    newTag: lab-86
+    newTag: lab-88

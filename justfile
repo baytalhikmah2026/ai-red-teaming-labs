@@ -867,3 +867,17 @@ bao-init:
 # Lab 87: is OpenBao up, and who unsealed it?
 bao-status:
     BAO_ADDR=http://127.0.0.1:8200 bao status
+
+# Lab 88: run Teller in both regions: two gateway replicas, spread across north and south
+regions-up:
+    kubectl -n teller scale deployment/teller-gateway --replicas=2
+    kubectl -n teller rollout status deployment/teller-gateway --timeout=180s
+    kubectl -n teller get pods -l app.kubernetes.io/name=teller-gateway -o wide
+
+# Lab 88: the failover drill: knock on Teller every second while you stop region south (from your computer)
+failover-drill seconds="240":
+    python3 scripts/failover-probe.py --seconds {{seconds}} --token "$(just token amir.ops)"
+
+# Lab 88: a signed copy of the library for region south (needs Milvus up; stop Keycloak first for memory)
+replicate:
+    TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/root.token)" {{milvus_vm}} uv run python -m rag.replicate

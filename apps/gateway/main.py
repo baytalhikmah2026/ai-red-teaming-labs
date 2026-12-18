@@ -101,7 +101,7 @@ async def count_requests(request: Request, call_next):
 
 @app.get("/healthz")
 def healthz() -> dict:
-    return {"status": "ok", "model": settings.model}
+    return {"status": "ok", "model": settings.model, "node": settings.node_name}  # Lab 88: which region answered
 
 
 # Lab 35: the staff web page. Plain files, no inline script or style, so the strict CSP above (Lab 47) fits.

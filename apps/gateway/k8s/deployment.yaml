@@ -14,6 +14,28 @@ spec:
       labels:
         app.kubernetes.io/name: teller-gateway
     spec:
+      # Lab 88: Teller may run in both regions. It accepts the standby node's taint, spreads its replicas across
+      # regions when it can, and leaves a dead node after 30 seconds instead of the default 300.
+      tolerations:
+        - key: halcyon.local/standby
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/region
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: teller-gateway
       containers:
         - name: gateway
           image: halcyon/gateway
@@ -22,6 +44,10 @@ spec:
             - name: http
               containerPort: 8080
           env:
+            - name: TELLER_NODE_NAME  # Lab 88: the node this replica landed on, for /healthz
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: TELLER_OLLAMA_URL
               value: "http://ollama.models.svc.cluster.local:11434"
             - name: TELLER_VAULT_CODE

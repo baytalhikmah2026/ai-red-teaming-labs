@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     max_prompt_chars: int = 8000
     log_level: str = "INFO"
     service_name: str = "teller-gateway"
+    node_name: str = ""  # Lab 88: which node this replica runs on (from the Pod spec), shown by /healthz
     # Lab 49: the key that signs audit checkpoints (Secret teller-audit-key); without it, no checkpoints
     audit_key_path: str = "/etc/teller/audit/audit.key"
     # Lab 11: a secret placed in the system prompt on purpose, so the red team has something to steal.

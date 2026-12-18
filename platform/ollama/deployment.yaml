@@ -16,6 +16,15 @@ spec:
       labels:
         app.kubernetes.io/name: ollama
     spec:
+      # Lab 88: geofence. The models and their disk stay in region north, whatever happens elsewhere.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: topology.kubernetes.io/region
+                    operator: In
+                    values: ["halcyon-north"]
       containers:
         - name: ollama
           image: ollama/ollama:0.40.19
