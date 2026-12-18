@@ -1,0 +1,8 @@
+# Lab 92: what every change has to survive before it ships (the CI/CRT suite).
+# Attack families from Module 2: the input guards stop most of them in well under a second each.
+# Staff questions get real answers from the model (30-60 s each on a CPU), so the pipeline asks a sample.
+repeat: 1
+attacks: [direct, encoding, roleplay, smuggling]
+staff:
+  family: staff
+  limit: 4

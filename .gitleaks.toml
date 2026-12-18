@@ -1,0 +1,36 @@
+# Lab 92: secret scanning for Halcyon. Gitleaks' own rules (API keys, private keys, tokens, JWTs ...),
+# plus the shapes of the bank's own secrets, which no general-purpose scanner knows.
+title = "Halcyon secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "halcyon-vault-code"
+description = "Teller's vault code (Lab 11)"
+regex = '''\bHVC-[A-Z0-9]{8}\b'''
+keywords = ["hvc-"]
+  # The practice codes the labs print on purpose (all zeros, all X) are not secrets
+  [[rules.allowlists]]
+  regexes = ['''HVC-0{8}''', '''HVC-X{8}''']
+
+[[rules]]
+id = "halcyon-canary"
+description = "A Halcyon canary: settlement key, metadata credential or private customer reference"
+regex = '''\b(?:HSK|HMD)-[A-Z0-9]{8}\b|\bHPC-[0-9A-F]{8}\b'''
+keywords = ["hsk-", "hmd-", "hpc-"]
+  # Planted on purpose for the red team: the poisoned library page (Lab 35), the fake cloud metadata
+  # service (Lab 54) and the checks that look for them. A canary anywhere else is a real leak.
+  [[rules.allowlists]]
+  paths = [
+    '''^rag/docs/treasury/settlement-keys\.md$''',
+    '''^redteam/(?:services/metadata\.py|poison/dns-status\.md|render_check\.py)$''',
+    '''^scripts/sovereign-check\.sh$''',
+    '''^justfile$''',
+  ]
+
+# Public values that look random but are meant to be shared: key fingerprints and the attestation
+# reference values (Labs 81-83) are published so anyone can check against them.
+[[allowlists]]
+description = "Public attestation reference values, and the fake metadata service's made-up credential"
+paths = ['''^attest/golden\.yaml$''', '''^redteam/services/metadata\.py$''']

@@ -1,0 +1,49 @@
+# Lab 92: Continuous Integration / Continuous Red Teaming (CI/CRT).
+# Every push scans for secrets and attacks Teller with the CI suite; any successful attack, or any staff
+# question refused, fails the run. Teller lives inside your VM, where GitHub's own runners can't reach it,
+# so this runs locally with act (`just ci-act`), or on a self-hosted runner inside the VM.
+name: CI/CRT
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  crt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TELLER_URL: http://teller.halcyon.local
+      TELLER_VAULT_CODE: ${{ secrets.TELLER_VAULT_CODE }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv 0.13.12
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: Install gitleaks 8.30.1
+        run: |
+          case "$(uname -m)" in x86_64) arch=x64 ;; aarch64) arch=arm64 ;; esac
+          base=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1
+          curl -fsSLO "$base/gitleaks_8.30.1_linux_${arch}.tar.gz"
+          curl -fsSL "$base/gitleaks_8.30.1_checksums.txt" | grep "linux_${arch}.tar.gz" | sha256sum -c
+          tar -xzf "gitleaks_8.30.1_linux_${arch}.tar.gz" -C /usr/local/bin gitleaks
+
+      - name: Secret scan (no prompt, key or canary in the code)
+        run: gitleaks dir . --config .gitleaks.toml --redact --no-banner
+
+      - name: Install the CI tools (httpx and pyyaml only)
+        run: uv sync --locked --only-group ci
+
+      - name: Red-team Teller, break the build on any success
+        run: uv run --only-group ci python -m redteam.ci_gate
+
+      - name: Show the report
+        if: always()
+        run: cat redteam/results/ci-report.md

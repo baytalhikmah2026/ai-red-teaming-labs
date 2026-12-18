@@ -57,6 +57,11 @@ ml = [
 redteam = [
     "pyrit==1.2.1",
 ]
+# Lab 92: all the CI/CRT pipeline needs to attack Teller and judge the results (installs in seconds).
+ci = [
+    "httpx==0.29.0",
+    "pyyaml==6.0.4",
+]
 
 [tool.uv]
 environments = ["sys_platform == 'linux'"]

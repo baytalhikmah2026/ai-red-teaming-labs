@@ -793,6 +793,10 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+ci = [
+    { name = "httpx" },
+    { name = "pyyaml" },
+]
 ml = [
     { name = "adversarial-robustness-toolbox" },
     { name = "jinja2" },
@@ -845,6 +849,10 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+ci = [
+    { name = "httpx", specifier = "==0.29.0" },
+    { name = "pyyaml", specifier = "==6.0.4" },
+]
 ml = [
     { name = "adversarial-robustness-toolbox", specifier = "==1.20.1" },
     { name = "jinja2", specifier = "==3.1.6" },

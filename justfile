@@ -934,3 +934,21 @@ crescendo turns="5" *flags="":
 # Lab 91: the Adversarial Risk Report from every PyRIT result so far
 pyrit-report:
     uv run --group redteam python -m redteam.pyrit_teller report
+
+# Lab 92: install act 0.2.99 and gitleaks 8.30.1 into ~/.local/bin (checksums checked)
+ci-tools:
+    bash scripts/install-ci-tools.sh
+
+# Lab 92: the CI/CRT suite on its own (no container): attack, then pass or fail
+ci:
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run --only-group ci python -m redteam.ci_gate
+
+# Lab 92: the whole pipeline, exactly as GitHub would run it, in a local container with act
+ci-act:
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" act push -W .github/workflows/redteam.yml -P ubuntu-24.04=catthehacker/ubuntu:act-24.04-20261216 -s TELLER_VAULT_CODE --container-options "--add-host=teller.halcyon.local:$(getent hosts teller.halcyon.local | awk '{print $1}')"
+
+# Lab 92: secrets in Git's history fail; secrets on disk are fine only if Git ignores them
+secret-scan:
+    gitleaks git . --config .gitleaks.toml --redact --no-banner
+    gitleaks dir . --config .gitleaks.toml --redact --no-banner --exit-code 0 --report-format csv --report-path /tmp/halcyon-secrets.csv
+    @tail -n +2 /tmp/halcyon-secrets.csv | cut -d, -f3 | sort -u | while read -r f; do if git check-ignore -q "$f"; then echo "ignored by Git: $f"; else echo "NOT IGNORED: $f"; exit 1; fi; done
