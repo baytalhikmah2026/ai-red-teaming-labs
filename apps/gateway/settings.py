@@ -90,8 +90,9 @@ class Settings(BaseSettings):
                                "HALCYON_CANARY", "HALCYON_PROJECT"]
     pii_min_score: float = 0.5
     # Lab 73: the customer risk model (ConfigMap teller-risk-model, made by `just risk-model-apply`), and the role a
-    # staff member needs to score customers with it
-    risk_model_path: str = "/etc/teller/risk/risk.npz"
+    # staff member needs to score customers with it. Lab 84: the file is encrypted; its key comes from a Secret.
+    risk_model_path: str = "/etc/teller/risk/risk.npz.enc"
+    risk_dek_path: str = "/etc/teller/risk-dek/dek"  # Lab 84: released only to an attested node
     risk_role: str = "credit"
     # Lab 80: the model-extraction detector on /v1/risk/score (score 0-1 per caller, over a sliding window)
     extraction_flag: float = 0.25    # from here, answers are coarse: band and probabilities to one decimal

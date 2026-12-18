@@ -641,8 +641,11 @@ mia model="risk-v1":
     uv run --group ml python -m privacy.attacks.membership --model {{model}}
 
 # Lab 73: give Teller's gateway a risk model to serve, e.g. just risk-model-apply (Lab 75: risk-dp-v1)
+# Lab 84: encrypted first; the gateway gets the key only if this node attests (just attest-node)
 risk-model-apply name="risk-v1":
-    kubectl -n teller create configmap teller-risk-model --from-file=risk.npz=privacy/models/{{name}}.npz --from-literal=name={{name}} --dry-run=client -o yaml | kubectl apply -f -
+    uv run python -m attest.weights encrypt {{name}}
+    kubectl -n teller create configmap teller-risk-model --from-file=risk.npz.enc=attest/out/weights/{{name}}.npz.enc --from-literal=name={{name}} --dry-run=client -o yaml | kubectl apply -f -
+    uv run python -m attest.weights release {{name}}
     kubectl -n teller rollout restart deployment/teller-gateway
     kubectl -n teller rollout status deployment/teller-gateway --timeout=120s
 
@@ -743,3 +746,19 @@ attest-node:
 # Lab 83: is the gate open for this node? (a fresh, signed, affirming result)
 gate-check:
     uv run python -m attest.gate
+
+# Lab 84: make the key-encryption key that wraps every model's data key (once; ~/.halcyon/keys/weights-kek.bin)
+weights-kek:
+    uv run python -m attest.weights kek
+
+# Lab 84: give the gateway the model's key, only if this node has a fresh affirming attestation (Lab 83)
+weights-release name="risk-dp-v1":
+    uv run python -m attest.weights release {{name}}
+    kubectl -n teller rollout restart deployment/teller-gateway
+    kubectl -n teller rollout status deployment/teller-gateway --timeout=120s
+
+# Lab 84: take the model's key away from the gateway (containment)
+weights-revoke:
+    uv run python -m attest.weights revoke
+    kubectl -n teller rollout restart deployment/teller-gateway
+    kubectl -n teller rollout status deployment/teller-gateway --timeout=120s

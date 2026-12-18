@@ -60,6 +60,9 @@ spec:
             - name: risk-model  # Lab 73: the customer risk model (just risk-model-apply)
               mountPath: /etc/teller/risk
               readOnly: true
+            - name: risk-dek  # Lab 84: the model's key, released only after attestation (just weights-release)
+              mountPath: /etc/teller/risk-dek
+              readOnly: true
           resources:
             requests:
               cpu: 50m
@@ -107,4 +110,8 @@ spec:
         - name: risk-model
           configMap:
             name: teller-risk-model
+            optional: true
+        - name: risk-dek
+          secret:
+            secretName: teller-risk-dek
             optional: true

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import httpx
 import numpy as np
+from cryptography.exceptions import InvalidTag
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from ollama import ResponseError
@@ -411,8 +412,8 @@ async def risk_endpoint(body: RiskRequest, request: Request, response: Response)
         audit_event("risk.denied", user=user, route="/v1/risk/score", request_id=request_id)
         raise HTTPException(status_code=403, detail="the risk model is for credit staff")
     try:
-        model = load_risk_model(settings.risk_model_path)
-    except OSError as exc:
+        model = load_risk_model(settings.risk_model_path, settings.risk_dek_path)
+    except (OSError, InvalidTag) as exc:  # Lab 84: no key released, or the wrong one
         raise HTTPException(status_code=503, detail="risk model not loaded") from exc
     x = np.array([[getattr(r, f) for f in RISK_FEATURES] for r in body.records], dtype=np.float32)
     probs = model.probabilities(x)
