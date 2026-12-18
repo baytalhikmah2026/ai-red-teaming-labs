@@ -18,7 +18,7 @@ spec:
       containers:
         - name: mcp
           image: halcyon/mcp-tools
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent  # Lab 85: pulled from registry.halcyon.local:5000 on any node
           command: ["python", "-m", "apps.mcp_tools.market_data"]
           ports:
             - name: https  # Lab 63: mutual TLS only

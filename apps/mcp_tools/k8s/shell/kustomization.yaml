@@ -14,4 +14,5 @@ resources:
   - service.yaml
 images:
   - name: halcyon/mcp-tools
+    newName: registry.halcyon.local:5000/halcyon/mcp-tools  # Lab 85: from the private registry
     newTag: lab-69

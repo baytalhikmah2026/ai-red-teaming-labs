@@ -436,14 +436,16 @@ benign-rag repeat="1":
 
 
 # Lab 51: build the agent image and copy it into K3s, e.g. just build-agent lab-51
+# Lab 85: it goes to the private registry instead, so any node can pull it
 build-agent tag:
     docker build -f apps/agent/Dockerfile -t halcyon/agent:{{tag}} .
-    just import-image halcyon/agent:{{tag}}
+    just push-image halcyon/agent:{{tag}}
 
 # Lab 51: build the MCP servers' image and copy it into K3s, e.g. just build-tools lab-51
+# Lab 85: it goes to the private registry instead, so any node can pull it
 build-tools tag:
     docker build -f apps/mcp_tools/Dockerfile -t halcyon/mcp-tools:{{tag}} .
-    just import-image halcyon/mcp-tools:{{tag}}
+    just push-image halcyon/mcp-tools:{{tag}}
 
 # Lab 51: give the agent a copy of the audit signing key, so its audit chain gets signed checkpoints too
 agent-audit-key:
@@ -762,3 +764,34 @@ weights-revoke:
     uv run python -m attest.weights revoke
     kubectl -n teller rollout restart deployment/teller-gateway
     kubectl -n teller rollout status deployment/teller-gateway --timeout=120s
+
+# Lab 85: a TLS certificate for the registry from the bank's CA, trusted by Docker and K3s here (needs ca-forward)
+registry-cert:
+    bash scripts/registry-cert.sh
+
+# Lab 85: start the private image registry (Docker on halcyon-01)
+registry-up:
+    docker compose -f platform/registry/docker-compose.yml up -d
+
+# Lab 85: stop the private image registry (the images stay in ~/halcyon-data/registry)
+registry-down:
+    docker compose -f platform/registry/docker-compose.yml down
+
+# Lab 85: let K3s on this node pull Halcyon's images from the registry (registries.yaml, then restart K3s)
+registry-trust:
+    sudo install -D -m 0644 cluster/registries.yaml /etc/rancher/k3s/registries.yaml
+    sudo systemctl restart k3s
+    kubectl wait --for=condition=Ready node/halcyon-01 --timeout=180s
+
+# Lab 85: copy a Docker image into the private registry, e.g. just push-image halcyon/gateway:lab-84
+push-image image:
+    docker tag {{image}} registry.halcyon.local:5000/{{image}}
+    docker push registry.halcyon.local:5000/{{image}}
+
+# Lab 85: list what the registry holds
+registry-list:
+    curl -s --cacert ~/.halcyon/pki/ca.crt https://registry.halcyon.local:5000/v2/_catalog | jq -c .
+
+# Lab 85: pack the air-gap join bundle for halcyon-02 into ~/halcyon-bundle
+node-bundle:
+    bash scripts/node-bundle.sh

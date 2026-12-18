@@ -1,0 +1,21 @@
+# Lab 85: Halcyon's private image registry (CNCF Distribution, registry 3.1.2) on halcyon-01.
+# Nodes pull every Halcyon image from here instead of the internet. TLS certificate from the bank's own CA
+# (just registry-cert), images stored outside the repo in ~/halcyon-data/registry.
+# In production, keep it on the latest 3.1.x patch release.
+name: registry
+services:
+  registry:
+    image: registry:3.1.2
+    container_name: halcyon-registry
+    ports:
+      - "5000:5000"   # reachable from the other node; the VMs' private network only
+    environment:
+      REGISTRY_HTTP_ADDR: 0.0.0.0:5000
+      REGISTRY_HTTP_TLS_CERTIFICATE: /certs/tls.crt
+      REGISTRY_HTTP_TLS_KEY: /certs/tls.key
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      OTEL_TRACES_EXPORTER: none   # registry 3 sends traces to localhost:4318 unless told not to
+    volumes:
+      - /home/ubuntu/halcyon-data/registry:/var/lib/registry
+      - /home/ubuntu/.halcyon/pki/registry:/certs:ro
+    mem_limit: 128m

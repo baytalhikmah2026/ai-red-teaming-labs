@@ -5,3 +5,4 @@ node-name: halcyon-01
 write-kubeconfig-mode: "0600"
 node-label:
   - "halcyon.local/role=sovereign"
+  - "topology.kubernetes.io/region=halcyon-north"   # Lab 85 (an existing node gets it with kubectl label)

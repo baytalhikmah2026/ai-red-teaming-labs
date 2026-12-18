@@ -1,0 +1,9 @@
+# Lab 85: K3s agent settings for halcyon-02, Halcyon's standby node in region "south".
+# Copied to /etc/rancher/k3s/config.yaml on halcyon-02 by the join bundle (scripts/node-bundle.sh adds the
+# server address and token there, never in Git).
+node-name: halcyon-02
+node-label:
+  - "halcyon.local/role=standby"
+  - "topology.kubernetes.io/region=halcyon-south"
+node-taint:
+  - "halcyon.local/standby=true:NoSchedule"   # only workloads that say so run here (Lab 88: the gateway)

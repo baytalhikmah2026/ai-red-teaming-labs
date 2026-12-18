@@ -1,0 +1,10 @@
+# Lab 85: where K3s pulls Halcyon's images. Copied to /etc/rancher/k3s/registries.yaml on EVERY node
+# (halcyon-01 and halcyon-02), then K3s restarts to read it.
+mirrors:
+  registry.halcyon.local:5000:
+    endpoint:
+      - "https://registry.halcyon.local:5000"
+configs:
+  "registry.halcyon.local:5000":
+    tls:
+      ca_file: /etc/rancher/k3s/halcyon-ca.crt

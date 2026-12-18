@@ -18,7 +18,7 @@ spec:
       containers:
         - name: agent
           image: halcyon/agent
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent  # Lab 85: pulled from registry.halcyon.local:5000 on any node
           ports:
             - name: http
               containerPort: 8080

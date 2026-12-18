@@ -10,4 +10,5 @@ resources:
   - servicemonitor.yaml
 images:
   - name: halcyon/agent
+    newName: registry.halcyon.local:5000/halcyon/agent  # Lab 85: from the private registry
     newTag: lab-70
