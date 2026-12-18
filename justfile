@@ -1001,3 +1001,19 @@ audit-vault-verify folder:
 # Lab 95: the DORA audit: third-party register from the live cluster + evidence by chapter
 dora-audit:
     uv run python -m compliance.dora_audit
+
+# Lab 96: start Falco (eBPF runtime security) with Halcyon's rules; stop it again with falco-down
+falco-up:
+    cd infra/terraform && terraform apply -auto-approve -var falco_enabled=true
+    kubectl -n falco rollout status daemonset/falco --timeout=300s
+
+falco-down:
+    cd infra/terraform && terraform apply -auto-approve -var falco_enabled=false
+
+# Lab 96: Falco's alerts from the last 15 minutes, one line each
+falco-events:
+    kubectl -n falco logs daemonset/falco -c falco --since=15m | grep '^{' | jq -c '{time, rule, priority, pod: .output_fields["k8s.pod.name"], proc: .output_fields["proc.name"]}'
+
+# Lab 96: the kill switch for a compromised agent: freeze, capture, seal, isolate, stop
+kill-switch:
+    uv run python -m compliance.ir.kill_switch

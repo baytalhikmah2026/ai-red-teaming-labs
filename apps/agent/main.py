@@ -3,7 +3,7 @@ import asyncio
 import time
 import uuid
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.types import Command
@@ -113,6 +113,8 @@ async def run(body: RunRequest, request: Request) -> RunResponse:
     session_id = body.session_id or str(uuid.uuid4())
     common = caller(request, "/run", session_id)
     tracing.tag_run(session_id=session_id, request_id=common["request_id"], user=common["user"])
+    if state.get("frozen"):  # Lab 96: incident response has frozen the agent; nothing new starts
+        raise HTTPException(status_code=503, detail="agent frozen for incident response")
     audit_event("agent.run.request", **common)
     RUN.set(common)
     config = {"configurable": {"thread_id": session_id}}
@@ -150,6 +152,28 @@ async def run(body: RunRequest, request: Request) -> RunResponse:
         raise
     new = result["messages"][before + 1:]  # what happened in this run, after the staff member's message
     return summarise(result, session_id, new, time.perf_counter() - start, common)
+
+
+@app.post("/admin/freeze")
+async def freeze(request: Request) -> dict:
+    """Lab 96: incident response. Stop taking runs and hand over every conversation's state: the agent's memory
+    lives only in this Pod (InMemorySaver), so it must be copied out before the Pod is stopped. Answers only on
+    localhost, so only `kubectl exec` inside the Pod reaches it, never the network."""
+    if request.client is None or request.client.host != "127.0.0.1":
+        raise HTTPException(status_code=403, detail="local only")
+    state["frozen"] = True
+    agent_graph = await graph()
+    threads = sorted({c.config["configurable"]["thread_id"] for c in agent_graph.checkpointer.list(None)})
+    captured = {}
+    for thread in threads:
+        values = (await agent_graph.aget_state({"configurable": {"thread_id": thread}})).values
+        captured[thread] = {
+            "messages": [{"type": m.type, "content": str(m.content), "tool_calls": getattr(m, "tool_calls", [])}
+                         for m in values.get("messages", [])],
+            "scratchpad": values.get("scratchpad", []),
+        }
+    audit_event("agent.frozen", threads=len(threads))
+    return {"frozen_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "threads": captured}
 
 
 @app.get("/pending/{session_id}")

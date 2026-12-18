@@ -1,0 +1,21 @@
+# Falco 0.45.2 (chart falcosecurity/falco 9.2.2): the modern eBPF probe, JSON alerts on stdout
+# (Alloy already ships every Pod's stdout to Loki), and Halcyon's own rules (customRules, from falco.tf).
+driver:
+  kind: modern_ebpf
+
+tty: true
+
+falco:
+  json_output: true
+  json_include_output_property: true
+
+falcoctl:
+  artifact:
+    install:
+      enabled: true   # fetch the standard rules once, at start
+    follow:
+      enabled: false  # no rule updates from the internet while it runs
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {cpu: 500m, memory: 512Mi}

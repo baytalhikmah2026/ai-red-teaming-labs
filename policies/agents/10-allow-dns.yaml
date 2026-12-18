@@ -1,10 +1,14 @@
 # Lab 69: DNS is pinned: Pods in agents may ask the cluster's own DNS (CoreDNS) and no other resolver
+# Lab 96: except a quarantined Pod, which may not even ask DNS (a DNS question can carry data out, Lab 40)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-dns-egress
 spec:
-  podSelector: {}
+  podSelector:
+    matchExpressions:
+      - key: halcyon.local/quarantine
+        operator: DoesNotExist
   policyTypes:
     - Egress
   egress:

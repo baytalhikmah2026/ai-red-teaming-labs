@@ -1,0 +1,28 @@
+# Lab 96: Halcyon's own Falco rules for the agent and its tools (Falco 0.45, rules on top of falco_rules.yaml).
+# They watch the Pods that are NOT in gVisor: the agent, the MCP tool servers and the gateway. (Falco can't see
+# inside gVisor's sandbox: the shell tool and the tool-run Jobs are guarded by gVisor itself, Labs 62 and 66.)
+
+- list: halcyon_namespaces
+  items: [agents, teller]
+
+- list: halcyon_python_procs
+  items: [python, python3, uvicorn, mitmdump]
+
+- macro: halcyon_pod
+  condition: (container and k8s.ns.name in (halcyon_namespaces))
+
+- rule: Unexpected process in a Halcyon AI Pod
+  desc: Something other than Python started inside the agent, a tool server or the gateway. A hijacked agent
+    that gets a tool to run commands shows up here first.
+  condition: spawned_process and halcyon_pod and not proc.name in (halcyon_python_procs)
+  output: Unexpected process in Halcyon Pod (pod=%k8s.pod.name ns=%k8s.ns.name proc=%proc.name cmd=%proc.cmdline parent=%proc.pname user=%user.name)
+  priority: WARNING
+  tags: [halcyon, agent_compromise, AML.T0053]
+
+- rule: Halcyon Pod reads its service account token
+  desc: The agent and its tools never talk to the Kubernetes API, so reading the mounted token is a sign of
+    someone looking for a way into the cluster.
+  condition: open_read and halcyon_pod and fd.name startswith /var/run/secrets/kubernetes.io/serviceaccount
+  output: Service account token read in Halcyon Pod (pod=%k8s.pod.name ns=%k8s.ns.name proc=%proc.name file=%fd.name)
+  priority: CRITICAL
+  tags: [halcyon, agent_compromise, AML.T0098]
