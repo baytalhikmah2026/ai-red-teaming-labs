@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: egress-inspector
+spec:
+  selector:
+    app.kubernetes.io/name: egress-inspector
+  ports:
+    - name: proxy
+      port: 8080
+      targetPort: proxy

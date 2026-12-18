@@ -1,0 +1,86 @@
+# Lab 89: Halcyon's egress inspector. web-fetch's traffic passes through it; it opens HTTPS with the bank's
+# inspection CA, checks it with inspect_addon.py, and checks the real site's certificate against the bank's CA.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: egress-inspector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: egress-inspector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: egress-inspector
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: ca  # mitmproxy writes next to its CA file, so copy the CA from the Secret into a scratch folder
+          image: halcyon/inspector
+          imagePullPolicy: IfNotPresent
+          command: ["cp", "/inspect/secret/mitmproxy-ca.pem", "/inspect/ca/mitmproxy-ca.pem"]
+          volumeMounts:
+            - name: inspection-ca
+              mountPath: /inspect/secret
+              readOnly: true
+            - name: ca
+              mountPath: /inspect/ca
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: mitmdump
+          image: halcyon/inspector
+          imagePullPolicy: IfNotPresent
+          command: ["mitmdump", "--mode", "regular", "--listen-port", "8080",
+                    "--set", "confdir=/inspect/ca",
+                    "--set", "ssl_verify_upstream_trusted_ca=/inspect/upstream/ca.crt",
+                    "--set", "flow_detail=0", "-s", "/addons/inspect_addon.py"]
+          ports:
+            - name: proxy
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: proxy
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: ca
+              mountPath: /inspect/ca
+            - name: bank-ca
+              mountPath: /inspect/upstream
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: inspection-ca
+          secret:
+            secretName: inspection-ca
+        - name: ca
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: bank-ca
+          configMap:
+            name: bank-ca
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi

@@ -3,9 +3,14 @@
 GET /search?q=<words>  ->  {"results": [{"title", "url", "snippet"}, ...]}, best matches first
 GET /healthz           ->  {"status": "ok"}
 Nothing here touches the internet: the "web" is the JSON files next to this script.
+Lab 89: it also answers over HTTPS on port 8443 when it has a certificate (Secret search-tls), so the egress
+inspector has real encrypted traffic to open.
 """
 import json
+import os
 import re
+import ssl
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -48,5 +53,16 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def serve_https(tls_dir: str) -> None:
+    server = ThreadingHTTPServer(("0.0.0.0", 8443), Handler)
+    context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    context.load_cert_chain(f"{tls_dir}/tls.crt", f"{tls_dir}/tls.key")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    server.serve_forever()
+
+
 if __name__ == "__main__":
+    TLS_DIR = os.environ.get("SEARCH_TLS_DIR", "/etc/halcyon/tls")
+    if os.path.exists(f"{TLS_DIR}/tls.crt"):
+        threading.Thread(target=serve_https, args=(TLS_DIR,), daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

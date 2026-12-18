@@ -23,6 +23,12 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            - name: https  # Lab 89: the same search over HTTPS (certificate from Secret search-tls)
+              containerPort: 8443
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/halcyon/tls
+              readOnly: true
           resources:
             requests:
               cpu: 25m
@@ -41,3 +47,8 @@ spec:
               path: /healthz
               port: http
             periodSeconds: 10
+      volumes:
+        - name: tls
+          secret:
+            secretName: search-tls
+            optional: true

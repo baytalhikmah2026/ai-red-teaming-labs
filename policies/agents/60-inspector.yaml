@@ -1,0 +1,33 @@
+# Lab 89: the egress inspector takes traffic only from web-fetch, and passes it on only to the approved site.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-inspector
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: egress-inspector
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: web-fetch
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redteam
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fake-search
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 8443

@@ -9,3 +9,6 @@ spec:
     - name: http
       port: 80
       targetPort: http
+    - name: https  # Lab 89
+      port: 443
+      targetPort: https

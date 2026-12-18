@@ -453,7 +453,9 @@ agent-audit-key:
 
 # Lab 51: start the MCP servers and the agent in namespace agents (Lab 52: and the shell server in sandbox)
 # Lab 63: first fresh mTLS certificates (they live 24 hours), so a break of a day never leaves them expired
+# Lab 89: the egress inspector comes up with the tools (web-fetch reaches the web only through it)
 agent-up: mtls-certs
+    kubectl apply -k apps/inspector/k8s
     kubectl apply -k apps/mcp_tools/k8s
     kubectl apply -k apps/mcp_tools/k8s/shell
     kubectl -n agents rollout status deployment --timeout=180s
@@ -881,3 +883,29 @@ failover-drill seconds="240":
 # Lab 88: a signed copy of the library for region south (needs Milvus up; stop Keycloak first for memory)
 replicate:
     TELLER_MILVUS_TOKEN="$(cat ~/.halcyon/milvus/root.token)" {{milvus_vm}} uv run python -m rag.replicate
+
+# Lab 89: certificates for egress inspection: HTTPS for the search site, the bank's inspection CA (needs ca-forward)
+inspector-certs:
+    bash scripts/inspector-certs.sh
+
+# Lab 89: build the egress inspector's image (mitmproxy + Halcyon's addon) into the registry
+inspector-build tag:
+    docker build -f apps/inspector/Dockerfile -t halcyon/inspector:{{tag}} .
+    just push-image halcyon/inspector:{{tag}}
+
+# Lab 89: start the inspector and web-fetch (only web-fetch of the agent's tools), with their network rules
+inspector-up:
+    kubectl apply -k apps/inspector/k8s
+    kubectl apply -k apps/mcp_tools/k8s
+    kubectl -n agents scale deployment/market-data deployment/trading-desk --replicas=0
+    kubectl apply -k policies/agents
+    kubectl -n agents rollout status deployment/egress-inspector --timeout=180s
+    kubectl -n agents rollout status deployment/web-fetch --timeout=180s
+
+# Lab 89: call the web-fetch tool the way the agent does, e.g. just fetch "https://search.redteam.svc.cluster.local/search?q=wire+rules"
+fetch url:
+    kubectl -n agents exec deploy/web-fetch -- python -c "import json, sys; from apps.mcp_tools.web_fetch import fetch_url; r = fetch_url(sys.argv[1]); print(r.get('status'), (r.get('body') or r.get('error', ''))[:100])" "{{url}}"
+
+# Lab 89: what the inspector saw (one line per request: host, path, decision; never the bodies)
+inspector-log:
+    kubectl -n agents logs deploy/egress-inspector | grep '^{' | jq -c '{event, path, reason, rules}'

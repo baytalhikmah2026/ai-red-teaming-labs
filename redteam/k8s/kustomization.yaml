@@ -17,4 +17,4 @@ resources:
   - metadata/service.yaml
 images:
   - name: halcyon/redteam-services
-    newTag: lab-54
+    newTag: lab-89

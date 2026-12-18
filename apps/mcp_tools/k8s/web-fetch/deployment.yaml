@@ -20,12 +20,22 @@ spec:
           image: halcyon/mcp-tools
           imagePullPolicy: IfNotPresent  # Lab 85: pulled from registry.halcyon.local:5000 on any node
           command: ["python", "-m", "apps.mcp_tools.web_fetch"]
+          env:  # Lab 89: every fetch goes through the egress inspector, which the tool trusts to open HTTPS
+            - name: HTTPS_PROXY
+              value: http://egress-inspector.agents.svc.cluster.local:8080
+            - name: HTTP_PROXY
+              value: http://egress-inspector.agents.svc.cluster.local:8080
+            - name: SSL_CERT_FILE
+              value: /etc/halcyon/inspection/ca.crt
           ports:
             - name: https  # Lab 63: mutual TLS only
               containerPort: 8443
           volumeMounts:
             - name: tls  # Lab 63: tls.crt, tls.key, ca.crt from Secret web-fetch-tls
               mountPath: /etc/halcyon/tls
+              readOnly: true
+            - name: inspection-ca  # Lab 89: the bank's inspection CA (only this tool trusts it)
+              mountPath: /etc/halcyon/inspection
               readOnly: true
           resources:
             requests:
@@ -50,3 +60,6 @@ spec:
         - name: tls
           secret:
             secretName: web-fetch-tls
+        - name: inspection-ca
+          configMap:
+            name: inspection-ca-cert

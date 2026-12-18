@@ -9,3 +9,4 @@ resources:
   - 30-agent-ingress.yaml
   - 40-mcp-ingress.yaml
   - 50-web-fetch-egress.yaml
+  - 60-inspector.yaml

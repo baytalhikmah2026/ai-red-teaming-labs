@@ -1,0 +1,14 @@
+# Lab 89: the egress inspector in namespace agents (mitmproxy + Halcyon's addon, image from the registry)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agents
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+resources:
+  - deployment.yaml
+  - service.yaml
+images:
+  - name: halcyon/inspector
+    newName: registry.halcyon.local:5000/halcyon/inspector
+    newTag: lab-89
