@@ -5,6 +5,12 @@ controller:
   replicas: 1
 
 alloy:
+  # Lab 95: the agent sends its traces here (OTLP over HTTP)
+  extraPorts:
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+      protocol: TCP
   resources:
     requests: {cpu: 20m, memory: 64Mi}
     limits: {memory: 256Mi}
@@ -36,6 +42,30 @@ alloy:
 
       loki.source.kubernetes "pods" {
         targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.local.receiver]
+      }
+
+      // Lab 95: the agent's traces (OpenTelemetry) become log lines in Loki, one per span,
+      // so a DORA audit can follow an agent run step by step next to the audit records
+      otelcol.receiver.otlp "agent" {
+        http {
+          endpoint = "0.0.0.0:4318"
+        }
+        output {
+          traces = [otelcol.connector.spanlogs.agent.input]
+        }
+      }
+
+      otelcol.connector.spanlogs "agent" {
+        spans           = true
+        span_attributes = ["session_id", "request_id", "user", "tool", "server", "ok"]
+        labels          = ["tool"]
+        output {
+          logs = [otelcol.exporter.loki.agent.input]
+        }
+      }
+
+      otelcol.exporter.loki "agent" {
         forward_to = [loki.write.local.receiver]
       }
 

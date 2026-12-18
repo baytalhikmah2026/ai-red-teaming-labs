@@ -17,6 +17,8 @@ class AgentSettings(BaseSettings):
     mcp_servers: dict[str, str] = {"market-data": "https://market-data.agents.svc.cluster.local/mcp"}
     # Lab 63: the agent's client certificate for mutual TLS (tls.crt, tls.key, ca.crt; Secret teller-agent-mtls)
     tls_dir: str = "/etc/halcyon/mtls"
+    # Lab 95: where traces go (Alloy's OTLP/HTTP receiver); empty = no tracing
+    otlp_url: str = ""
     # The most characters of one tool result the model gets to read (the context window is only 4096 tokens)
     max_tool_chars: int = 1500
     # LangGraph's step limit for one run (0 = LangGraph's own default of 10007, i.e. no limit of our own).

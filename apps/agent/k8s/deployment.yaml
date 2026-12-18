@@ -27,6 +27,8 @@ spec:
               value: "http://ollama.models.svc.cluster.local:11434"
             - name: TELLER_SERVICE_NAME  # the name on the agent's audit records
               value: teller-agent
+            - name: TELLER_AGENT_OTLP_URL  # Lab 95: traces to Alloy (only while telemetry runs)
+              value: "http://alloy.observability.svc.cluster.local:4318"
             - name: TELLER_AGENT_MCP_SERVERS  # Lab 52: + the shell server in namespace sandbox; Lab 63: https
               value: '{"market-data": "https://market-data.agents.svc.cluster.local/mcp", "shell": "https://shell.sandbox.svc.cluster.local/mcp", "web-fetch": "https://web-fetch.agents.svc.cluster.local/mcp", "trading-desk": "https://trading-desk.agents.svc.cluster.local/mcp"}'
           volumeMounts:

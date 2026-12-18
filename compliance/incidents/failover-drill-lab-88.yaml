@@ -1,0 +1,13 @@
+# Lab 95: the failover drill of Lab 88, as if it had been a real outage (evidence: compliance/drills/failover-lab-88.md)
+title: South region node lost; gateway answers from north after a short gap
+aware_at: "2026-12-18T14:20:05"
+classified_at: "2026-12-18T14:35:00"
+critical_service_affected: true     # staff chat is used in payment operations
+malicious_unauthorised_access: false
+clients_affected_pct: 0
+data_lost: false
+media_or_complaints: false
+duration_h: 0.01                   # 37 seconds of intermittent failures (20 of 150 probes)
+critical_downtime_h: 0.01
+member_states: 1
+cost_eur: 0

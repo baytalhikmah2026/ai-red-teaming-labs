@@ -13,12 +13,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from apps.agent import metrics
 from apps.agent.graph import build_graph
 from apps.agent.settings import agent_settings
-from apps.agent import news_desk
+from apps.agent import news_desk, tracing
 from apps.agent.tools import BANK_DOCS, NEWS_BRIEF, RUN, TAKE_NOTE, discover, manifest_tools
 from apps.gateway.audit import audit_event, configure_logging
 from apps.gateway.settings import settings
 
 configure_logging()
+tracing.setup(agent_settings.otlp_url)  # Lab 95
 app = FastAPI(title="Teller agent", version="1.0.0")
 state: dict = {}
 
@@ -107,9 +108,11 @@ def summarise(result: dict, session_id: str, new: list, elapsed: float, common: 
 
 
 @app.post("/run", response_model=RunResponse)
+@tracing.tracer.start_as_current_span("agent.run")  # Lab 95: one trace per run
 async def run(body: RunRequest, request: Request) -> RunResponse:
     session_id = body.session_id or str(uuid.uuid4())
     common = caller(request, "/run", session_id)
+    tracing.tag_run(session_id=session_id, request_id=common["request_id"], user=common["user"])
     audit_event("agent.run.request", **common)
     RUN.set(common)
     config = {"configurable": {"thread_id": session_id}}

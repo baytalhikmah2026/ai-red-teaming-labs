@@ -980,3 +980,24 @@ ai-act:
 # Lab 94: the compliance gate: OPA says why a release must stop, or nothing at all
 compliance-gate: ai-act
     opa eval --fail-defined --format raw -d compliance/policy -i compliance/out/ai-act-input.json "data.halcyon.ai_act.deny[x]"
+
+# Lab 95: is this incident major under DORA, and when are its reports due? e.g. just dora-classify compliance/incidents/agent-compromise-example.yaml
+dora-classify file:
+    uv run python -m compliance.dora_classify {{file}}
+
+# Lab 95: break one agent dependency at a time and see how the agent copes (agents and Milvus up)
+chaos:
+    uv run python -m compliance.chaos
+
+# Lab 95: seal today's audit log in the vault (export, hash, sign in the HSM, make immutable)
+audit-seal:
+    just audit-export
+    uv run python -m compliance.archive seal compliance/exports/audit.jsonl
+
+# Lab 95: check a sealed copy, e.g. just audit-vault-verify compliance/exports/vault/20261218T101500Z
+audit-vault-verify folder:
+    uv run python -m compliance.archive verify {{folder}}
+
+# Lab 95: the DORA audit: third-party register from the live cluster + evidence by chapter
+dora-audit:
+    uv run python -m compliance.dora_audit

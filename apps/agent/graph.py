@@ -17,7 +17,7 @@ from langgraph.prebuilt import tools_condition
 from langgraph.types import interrupt
 
 from apps import approvals
-from apps.agent import contracts, metrics, monitor
+from apps.agent import contracts, metrics, monitor, tracing
 from apps.agent.memory import add_note, format_notes
 from apps.agent.settings import agent_settings
 from apps.agent.tools import APPROVAL, RUN, Tool, fence, may_use
@@ -157,12 +157,15 @@ def build_graph(tools: list[Tool]):
                             by=claims["sub"], jti=claims["jti"])
             tool = by_name[call["name"]]
             passed = APPROVAL.set(token)  # only this call carries the approval to the tool server
-            try:
-                text, ok = await tool.call(call["args"]), True
-            except Exception as exc:  # a broken tool must not crash the run: the model reads the error
-                text, ok = f"tool failed: {type(exc).__name__}: {exc}"[:300], False
-            finally:
-                APPROVAL.reset(passed)
+            with tracing.tracer.start_as_current_span("agent.tool", attributes={"tool": tool.name,
+                                                                                "server": tool.server}) as span:
+                try:
+                    text, ok = await tool.call(call["args"]), True
+                except Exception as exc:  # a broken tool must not crash the run: the model reads the error
+                    text, ok = f"tool failed: {type(exc).__name__}: {exc}"[:300], False
+                finally:
+                    APPROVAL.reset(passed)
+                span.set_attribute("ok", ok)  # Lab 95: a failing tool is visible in the trace too
             if ok and tool.server != "local":  # Lab 64: an answer that breaks the contract never reaches the model
                 broken = contracts.check_answer(tool.name, call["args"], text)
                 if broken:

@@ -1,5 +1,6 @@
 # Lab 69: where Teller's agent may go: the model (Ollama), Teller's gateway (the bank_docs tool), and its
 # MCP tool servers here and in sandbox. Ports are the Pods' own ports, not the Services' (11434, 8080, 8443).
+# Lab 95: and Alloy's OTLP receiver in observability, for its traces (4318).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -46,3 +47,13 @@ spec:
       ports:
         - protocol: TCP
           port: 8443
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alloy
+      ports:
+        - protocol: TCP
+          port: 4318

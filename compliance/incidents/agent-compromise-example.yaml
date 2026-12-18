@@ -1,0 +1,14 @@
+# Lab 95: an example for practice (Lab 96 lives through it): a poisoned document made the agent call a tool
+# it should not, and an outsider read part of the treasury desk's notes.
+title: Treasury agent hijacked through a poisoned library document
+aware_at: "2026-12-18T09:12:00"
+classified_at: "2026-12-18T10:05:00"
+critical_service_affected: true
+malicious_unauthorised_access: true
+clients_affected_pct: 0
+data_confidentiality_breached: true
+media_or_complaints: false
+duration_h: 3
+critical_downtime_h: 1.5
+member_states: 1
+cost_eur: 40000
