@@ -1,0 +1,7 @@
+# Lab 81: how the risk model would run in a real confidential container (Kata Containers 4.4 / Confidential
+# Containers). NOT applied in this course: it needs a host CPU with AMD SEV-SNP or Intel TDX and a hypervisor that
+# passes it through, which a Multipass VM on a laptop doesn't have. Read it, don't apply it.
+resources:
+  - ../../apps/gateway/k8s
+patches:
+  - path: patch-kata.yaml

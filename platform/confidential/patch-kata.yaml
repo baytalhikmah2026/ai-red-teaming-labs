@@ -1,0 +1,13 @@
+# Lab 81: run Teller's gateway inside a confidential VM instead of a normal container.
+# The runtime class comes from the Confidential Containers operator: kata-qemu-snp (AMD SEV-SNP) or
+# kata-qemu-tdx (Intel TDX). The Pod then boots its own small VM whose memory the CPU encrypts, and the
+# operator's attestation agent proves the measurement before any secret (the model key) is released.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teller-gateway
+  namespace: teller
+spec:
+  template:
+    spec:
+      runtimeClassName: kata-qemu-snp

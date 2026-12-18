@@ -685,3 +685,23 @@ blind:
 # Lab 80: ordinary credit-staff scoring (real customers, 5 at a time), to check the extraction detector
 staff-scoring:
     uv run --group ml python -m privacy.staff_scoring
+
+# Lab 81: make the simulated enclave's device keys (once; kept in ~/.halcyon/keys)
+enclave-keygen:
+    uv run python -m attest.enclave keygen
+
+# Lab 81: the fingerprint of the code that runs inside the enclave
+enclave-measure:
+    uv run python -m attest.enclave measure
+
+# Lab 81: approve today's enclave build (device key + measurement into attest/golden.yaml)
+enclave-approve:
+    uv run python -m attest.enclave approve
+
+# Lab 81: challenge the enclave, check its signed report, and seal the risk model to it if it passes
+enclave-seal file="privacy/models/risk-dp-v1.npz":
+    uv run python -m attest.enclave seal {{file}}
+
+# Lab 81: run the enclave app: it opens the sealed model in memory and scores one customer
+enclave-run *customer:
+    uv run python -m attest.enclave_app {{customer}}

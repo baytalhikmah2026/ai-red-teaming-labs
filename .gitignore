@@ -36,3 +36,5 @@ platform/milvus/volumes/
 privacy/data/
 privacy/models/
 privacy/out/
+# Lab 81: sealed files, reports and attestation results are made on each machine
+attest/out/
