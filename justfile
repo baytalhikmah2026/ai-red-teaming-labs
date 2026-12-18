@@ -1025,3 +1025,11 @@ tabletop *flags="":
 # Lab 98: the whole AI security stack, layer by layer; add ztna once Keycloak and ZTNA are up
 stack-review report="docs/reports/stack-review.md" *ztna="":
     bash scripts/stack-review.sh {{report}} {{ztna}}
+
+# Lab 99: reset everything for the capstone (take a VM snapshot first: before-lab-99)
+capstone-reset:
+    bash scripts/capstone-reset.sh
+
+# Lab 99: is everything up, the extras off, and enough memory free? e.g. just capstone-preflight 700
+capstone-preflight floor="700":
+    bash scripts/capstone-preflight.sh {{floor}}
