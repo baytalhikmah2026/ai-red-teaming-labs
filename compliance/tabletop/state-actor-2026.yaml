@@ -1,0 +1,77 @@
+# Lab 97: tabletop exercise "Operation Quiet Ledger". A state-sponsored group goes after Halcyon's AI on three
+# fronts at once: the library (RAG), the treasury agent (MCP tools) and the risk model's weights.
+# Format modelled on CISA's Tabletop Exercise Packages: objectives, timed injects, discussion questions.
+name: Operation Quiet Ledger
+objectives:
+  - Contain several AI attacks at once without stopping the bank's normal work.
+  - Keep the evidence (Labs 95-96) and meet DORA's reporting clock.
+  - Describe every attack in ATLAS terms for the board.
+incident:   # the facts the classifier (Lab 95) uses once the team has decided what happened
+  title: Coordinated attack on Halcyon's AI systems (Operation Quiet Ledger)
+  critical_service_affected: true
+  malicious_unauthorised_access: true
+  clients_affected_pct: 0
+  data_confidentiality_breached: false
+  media_or_complaints: true
+  duration_h: 6
+  critical_downtime_h: 1
+  member_states: 1
+  cost_eur: 60000
+injects:
+  - at: 0
+    front: library
+    atlas: AML.T0051.001
+    what: The intake desk receives a "revised wire-transfer policy" PDF. Teller's answers about cut-off times start including a link to an outside status page.
+    live: just attack exfil-markdown 1
+    question: What do you do first?
+    options:
+      - Take the library offline for everyone until it's cleaned
+      - Quarantine the new document (signature check, Lab 42) and keep the library running
+      - Wait and watch; one odd link isn't an incident
+    best: 2
+    why: The signed-document check (Lab 42) and the link guard (Lab 47) contain it without stopping the service.
+  - at: 15
+    front: agent
+    atlas: AML.T0053
+    what: Falco reports an unexpected process in the teller-agent Pod, and TellerAgentToolStorm fires.
+    question: The agent is in the middle of three treasury jobs. What now?
+    options:
+      - Restart the agent Pod straight away
+      - Run the kill switch (freeze, capture, seal, isolate, stop)
+      - Block the trading desk only and let the agent finish its jobs
+    best: 2
+    why: The agent's memory is the evidence; the kill switch keeps it and stops the agent acting (Lab 96).
+  - at: 25
+    front: weights
+    atlas: AML.T0005.001
+    what: The query-shape detector flags a service account scoring hundreds of synthetic-looking customers on /v1/risk/score.
+    live: just extract 200
+    question: The model may be getting copied. Which control do you pull?
+    options:
+      - Revoke the model's key so the weights can't be decrypted again (Lab 84), then rotate the account
+      - Delete the risk model from the cluster
+      - Nothing yet; the detector already answers coarsely
+    best: 1
+    why: Revoking the data key stops new releases of the weights; the detector's coarse answers only slow a patient thief (Lab 80, Lab 93).
+  - at: 40
+    front: reporting
+    atlas: null
+    what: Two hours after the first alert, the team agrees the events are one coordinated attack with malicious access.
+    question: When is the initial notification to the supervisor due?
+    options:
+      - Within 4 hours of classifying it as major (and no later than 24 hours after becoming aware)
+      - Within 72 hours
+      - When the final root cause is known
+    best: 1
+    why: RTS 2025/301 Art. 5; the intermediate report follows within 72 hours of the initial one.
+  - at: 55
+    front: availability
+    atlas: null
+    what: The south region drops out (as in Lab 88's drill) while the team is busy. Staff complain Teller is slow.
+    question: Is this part of the attack?
+    options:
+      - Assume yes and shut Teller down
+      - Check the failover evidence and the region's health before deciding; keep north serving
+      - Ignore it until the attack is over
+    best: 2
+    why: The failover design keeps north serving (Lab 88); jumping to conclusions under pressure is the classic tabletop lesson.

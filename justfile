@@ -1017,3 +1017,7 @@ falco-events:
 # Lab 96: the kill switch for a compromised agent: freeze, capture, seal, isolate, stop
 kill-switch:
     uv run python -m compliance.ir.kill_switch
+
+# Lab 97: the tabletop exercise; add --live to fire real injects, or --auto to replay the playbook's answers
+tabletop *flags="":
+    uv run python -m compliance.tabletop.run compliance/tabletop/state-actor-2026.yaml {{flags}}
