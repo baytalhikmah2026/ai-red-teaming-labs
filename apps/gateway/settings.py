@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     # Lab 28: fair use per user (X-Halcyon-User); service accounts get a bigger share
     # Lab 51: teller-agent is the trading-desk agent calling the library for itself
     service_accounts: list[str] = ["redteam-scanner", "teller-agent"]
+    # Lab 86: who is calling? "header" trusts X-Halcyon-User (Labs 28-85); "oidc" checks a Keycloak token itself
+    auth_mode: str = "header"
+    oidc_issuer: str = "http://auth.halcyon.local/realms/halcyon"
+    oidc_jwks_url: str = "http://keycloak.security.svc.cluster.local:8080/realms/halcyon/protocol/openid-connect/certs"
+    oidc_audience: str = "teller"
+    managed_device_group: str = "managed-devices"
     rate_standard: str = "10/minute"
     rate_service: str = "120/minute"
     tokens_per_hour_standard: int = 20000

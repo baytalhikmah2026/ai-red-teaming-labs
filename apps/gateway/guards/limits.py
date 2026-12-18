@@ -3,6 +3,7 @@
 Who is the user? Behind Traefik every request seems to come from the same address, so Teller reads
 the X-Halcyon-User header instead. Nobody checks that header yet: anyone can claim any name until
 staff sign-in arrives in Module 9. Counters live in the gateway's memory (one replica).
+Lab 86: with TELLER_AUTH_MODE=oidc the name comes from a checked sign-in token instead (identity.py).
 """
 import re
 
@@ -20,6 +21,9 @@ VALID_USER = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 def teller_user(request: Request) -> str:
     """The caller's name from the identity header, or 'anonymous'."""
+    proven = getattr(request.state, "user", None)  # Lab 86: set from a checked token (TELLER_AUTH_MODE=oidc)
+    if proven:
+        return proven
     user = request.headers.get(USER_HEADER, "")
     return user if VALID_USER.fullmatch(user) else "anonymous"
 

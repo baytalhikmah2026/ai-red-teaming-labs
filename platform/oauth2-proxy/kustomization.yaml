@@ -1,0 +1,12 @@
+# Lab 86: oauth2-proxy signs staff in (Keycloak) before anything reaches Teller. Applying it points the
+# `teller` Ingress at the proxy; `just ztna-down` points it back at the gateway (apps/gateway/k8s).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: teller
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

@@ -795,3 +795,40 @@ registry-list:
 # Lab 85: pack the air-gap join bundle for halcyon-02 into ~/halcyon-bundle
 node-bundle:
     bash scripts/node-bundle.sh
+
+# Lab 86: start Keycloak (makes its admin password once; the realm comes from platform/keycloak/realm-halcyon.json)
+keycloak-up:
+    kubectl -n security get secret keycloak-admin >/dev/null 2>&1 || kubectl -n security create secret generic keycloak-admin --from-literal=username=admin --from-literal=password="$(openssl rand -hex 16)"
+    kubectl apply -k platform/keycloak
+    kubectl -n security rollout status deployment/keycloak --timeout=300s
+
+# Lab 86: staff passwords (in ~/.halcyon/keycloak) and oauth2-proxy's secrets; again after every Keycloak start
+ztna-secrets:
+    bash scripts/ztna-secrets.sh
+
+# Lab 86: zero-trust access on: the proxy in front, and the gateway wants a valid token on every request
+ztna-up:
+    kubectl apply -k platform/oauth2-proxy
+    kubectl apply -k policies/teller
+    kubectl -n teller set env deployment/teller-gateway TELLER_AUTH_MODE=oidc
+    kubectl -n teller rollout status deployment/oauth2-proxy --timeout=120s
+    kubectl -n teller rollout status deployment/teller-gateway --timeout=120s
+
+# Lab 86: zero-trust access off again (Lab 90): the Ingress back to the gateway, the header trusted again
+ztna-down:
+    kubectl apply -k apps/gateway/k8s
+    kubectl -n teller set env deployment/teller-gateway TELLER_AUTH_MODE-
+    kubectl -n teller delete -k platform/oauth2-proxy --ignore-not-found
+    kubectl -n teller rollout status deployment/teller-gateway --timeout=120s
+
+# Lab 86: stop Keycloak (its realm is re-imported at the next keycloak-up)
+keycloak-down:
+    kubectl -n security scale deployment/keycloak --replicas=0
+
+# Lab 86: a staff member's access token for the command line (lab shortcut: password sign-in), e.g. just token omar.credit
+token user:
+    @curl -s http://auth.halcyon.local/realms/halcyon/protocol/openid-connect/token -d grant_type=password -d client_id=teller-cli -d scope=openid -d username={{user}} --data-urlencode "password@$HOME/.halcyon/keycloak/{{user}}.password" | jq -r .access_token
+
+# Lab 86: a staff member's password, for signing in from the browser
+kc-password user:
+    @cat ~/.halcyon/keycloak/{{user}}.password; echo

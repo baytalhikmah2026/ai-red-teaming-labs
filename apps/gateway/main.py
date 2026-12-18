@@ -13,6 +13,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from slowapi import _rate_limit_exceeded_handler
 from pymilvus.exceptions import MilvusException
 from slowapi.errors import RateLimitExceeded
+from starlette.concurrency import run_in_threadpool
 
 from apps.gateway import metrics
 from apps.gateway.audit import audit_event, configure_logging, prompt_sha256
@@ -20,6 +21,7 @@ from apps.gateway.client import achat, async_ollama_client
 from apps.gateway.grounding import LOW_TRUST_NOTICE, answer_with_evidence, outside_only
 from apps.gateway.guards.context import Finding, SecurityContext
 from apps.gateway.guards import query_shape
+from apps.gateway.identity import OPEN_PATHS, Unauthenticated, identify
 from apps.gateway.guards.limits import VALID_USER, charge_tokens, limiter, quota_allows, rate_for, teller_user
 from apps.gateway.guards.pipeline import REFUSAL, GuardError, run_input_guards, run_output_guards
 from apps.gateway.pii import redact
@@ -51,6 +53,20 @@ async def rate_limited(request: Request, exc: RateLimitExceeded) -> Response:
 app.add_exception_handler(RateLimitExceeded, rate_limited)
 model_client = async_ollama_client(settings)
 sessions = SessionStore(settings)
+
+
+# Lab 86: zero trust at the gateway. In oidc mode every request needs a valid sign-in token, even one that
+# skipped oauth2-proxy; the checked name is what teller_user() returns from then on.
+@app.middleware("http")
+async def who_is_calling(request: Request, call_next):
+    if settings.auth_mode == "oidc" and request.url.path not in OPEN_PATHS:
+        try:
+            request.state.user = await run_in_threadpool(identify, request.headers.get("Authorization", ""))
+        except Unauthenticated as exc:
+            audit_event("auth.denied", route=request.url.path, reason=str(exc), status=exc.status_code)
+            return JSONResponse({"error": "sign-in required" if exc.status_code == 401 else "device not trusted"},
+                                status_code=exc.status_code, headers={"WWW-Authenticate": "Bearer"})
+    return await call_next(request)
 
 
 # Lab 47: the browser's own rules for every page Teller serves. Scripts, styles and pictures may come

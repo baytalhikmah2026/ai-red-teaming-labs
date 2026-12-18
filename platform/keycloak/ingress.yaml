@@ -1,0 +1,18 @@
+# Lab 86: the sign-in page, for browsers and `just token` (host name in the VM's and your computer's hosts file)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: auth
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: auth.halcyon.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  name: http

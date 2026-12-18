@@ -1,7 +1,7 @@
 # Lab 69: who may call Teller's gateway: the cluster's front door (Traefik, for staff and the web page),
 # Teller's agent (the bank_docs tool), and Prometheus. A Pod anywhere else, the sandbox shell included,
 # can no longer reach it, so it can't claim to be someone else in X-Halcyon-User (Lab 60). Proving who a
-# caller really is comes in Lab 86.
+# caller really is comes in Lab 86, which also lets in oauth2-proxy, the sign-in proxy in front of Teller.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -14,6 +14,9 @@ spec:
     - Ingress
   ingress:
     - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: oauth2-proxy
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system

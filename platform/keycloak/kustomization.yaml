@@ -1,0 +1,19 @@
+# Lab 86: Halcyon's identity provider (Keycloak 26.8.2) in the security namespace, at http://auth.halcyon.local.
+# Development mode with its built-in database: the realm is imported fresh at every start, and
+# `just ztna-secrets` sets the passwords and secrets again. Production runs `start` with HTTPS and a database.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: security
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: halcyon-realm
+    files:
+      - realm-halcyon.json
+generatorOptions:
+  disableNameSuffixHash: true
