@@ -705,3 +705,11 @@ enclave-seal file="privacy/models/risk-dp-v1.npz":
 # Lab 81: run the enclave app: it opens the sealed model in memory and scores one customer
 enclave-run *customer:
     uv run python -m attest.enclave_app {{customer}}
+
+# Lab 82: make the simulated NVIDIA GPU (device key, vendor root) and publish its reference measurements
+gpu-init:
+    uv run python -m attest.nvsim.make_evidence init
+
+# Lab 82: attest the simulated GPU against attest/policy/gpu.yaml (try --debug, --replay, --tamper 0, --fake-gpu)
+gpu-verify *flags:
+    uv run python -m attest.gpu_verify {{flags}}

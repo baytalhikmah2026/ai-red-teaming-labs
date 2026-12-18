@@ -1,0 +1,8 @@
+# Lab 82: what Halcyon accepts from a GPU before a model is loaded onto it.
+# Checked by attest/gpu_verify.py against the GPU's signed evidence (simulated NVIDIA confidential computing).
+require:
+  cc_mode: "on"          # "devtools" is for debugging: memory is NOT protected
+  secboot: true
+  dbgstat: disabled      # a debugger attached to the GPU could read its memory
+  measurements: golden   # every firmware measurement equals attest/golden.yaml gpu.measurements
+min_driver: "580.95.05"
