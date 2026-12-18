@@ -713,3 +713,33 @@ gpu-init:
 # Lab 82: attest the simulated GPU against attest/policy/gpu.yaml (try --debug, --replay, --tamper 0, --fake-gpu)
 gpu-verify *flags:
     uv run python -m attest.gpu_verify {{flags}}
+
+# Lab 83: install the software TPM and the TPM 2.0 tools (Ubuntu packages)
+tpm-install:
+    sudo apt-get update
+    sudo apt-get install -y swtpm swtpm-tools tpm2-tools libtss2-tcti-swtpm0t64
+
+# Lab 83: start the node's software TPM (state in ~/.halcyon/tpm)
+tpm-up:
+    scripts/tpm-up.sh
+
+# Lab 83: stop the software TPM (its next start is like a reboot: the PCRs start from zero)
+tpm-down:
+    scripts/tpm-down.sh
+
+# Lab 83: "reboot" the TPM and measure the node's boot chain into PCRs 9 and 14, with an event log
+measure-boot: tpm-down tpm-up
+    uv run python -m attest.measure
+
+# Lab 83: enrol this node: verifier key, the TPM's identity and today's boot measurements become golden
+enrol-node:
+    uv run python -m attest.verifier keygen
+    uv run python -m attest.verifier approve
+
+# Lab 83: attest this node (nonce, quote, check, replay, compare) and write a signed 5-minute result
+attest-node:
+    uv run python -m attest.verifier attest
+
+# Lab 83: is the gate open for this node? (a fresh, signed, affirming result)
+gate-check:
+    uv run python -m attest.gate
