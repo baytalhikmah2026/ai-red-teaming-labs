@@ -30,8 +30,19 @@ def signer_for(department: str, source: str) -> str:
     return "intake-2026" if source == "upload" else f"{department}-2026"
 
 
-def load_private(key_id: str) -> Ed25519PrivateKey:
-    return serialization.load_pem_private_key(key_path(key_id).read_bytes(), password=None)
+def load_private(key_id: str):
+    """The publisher's private key. Lab 87: once its file is gone, the key lives in the HSM and signs from there."""
+    if key_path(key_id).exists():
+        return serialization.load_pem_private_key(key_path(key_id).read_bytes(), password=None)
+    from attest.hsm import HsmKey  # only needed after Lab 87
+    return HsmKey(key_id)
+
+
+def has_private(key_id: str) -> bool:
+    if key_path(key_id).exists():
+        return True
+    from attest.hsm import has_key
+    return has_key(key_id)
 
 
 def sign_chunk(row: dict, key_id: str) -> dict:
@@ -47,7 +58,11 @@ def keygen() -> None:
     KEYS.mkdir(parents=True, exist_ok=True)
     KEYS.chmod(0o700)
     lines = []
+    on_record = yaml.safe_load(text).get("keys") or {}
     for key_id in publishers:
+        if not key_path(key_id).exists() and key_id in on_record and has_private(key_id):
+            lines.append(f"  {key_id}: {on_record[key_id]}\n")  # Lab 87: in the HSM; keep its public key
+            continue
         if key_path(key_id).exists():
             private = load_private(key_id)
         else:

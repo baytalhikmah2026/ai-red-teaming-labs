@@ -832,3 +832,38 @@ token user:
 # Lab 86: a staff member's password, for signing in from the browser
 kc-password user:
     @cat ~/.halcyon/keycloak/{{user}}.password; echo
+
+# Lab 87: SoftHSM2 (the HSM stand-in) and OpenSC's pkcs11-tool; you join the softhsm group (log in again after)
+hsm-install:
+    sudo apt-get update
+    sudo apt-get install -y softhsm2 opensc
+    sudo usermod -aG softhsm "$USER"
+
+# Lab 87: OpenBao 2.7.3 and its PKCS#11 seal plugin
+bao-install:
+    bash scripts/bao-install.sh
+
+# Lab 87: the two HSM tokens: "halcyon" (yours) and "openbao" (OpenBao's, with its unseal key)
+hsm-init:
+    bash scripts/hsm-init.sh
+
+# Lab 87: move the signing and approval keys into the HSM (checked, then the files are shredded)
+hsm-import:
+    bash scripts/hsm-import.sh
+
+# Lab 87: make the model key-encryption key inside the HSM, and shred Lab 84's file
+hsm-kek:
+    uv run python -m attest.hsm kek
+    if [ -f ~/.halcyon/keys/weights-kek.bin ]; then shred -u ~/.halcyon/keys/weights-kek.bin; fi
+
+# Lab 87: what the HSM holds (labels, types, and that nothing can be exported)
+hsm-list:
+    uv run python -m attest.hsm list
+
+# Lab 87: start OpenBao (HSM-unsealed), initialise it once and store its first secrets
+bao-init:
+    bash scripts/bao-init.sh
+
+# Lab 87: is OpenBao up, and who unsealed it?
+bao-status:
+    BAO_ADDR=http://127.0.0.1:8200 bao status

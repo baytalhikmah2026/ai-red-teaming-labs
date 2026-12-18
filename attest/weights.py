@@ -2,7 +2,8 @@
 
   data key (DEK)  a fresh AES-256 key per model; encrypts the weights (AES-GCM)
   key-encryption key (KEK)  wraps the DEK (AES key wrap, RFC 3394); never leaves the key owner
-                  (a file in ~/.halcyon/keys today, moved into a hardware security module in Lab 87)
+                  (a file in ~/.halcyon/keys today, moved into a hardware security module in Lab 87:
+                  once the file is gone, the HSM's weights-kek wraps and unwraps with AES-GCM instead)
 
 The cluster only ever stores ciphertext (ConfigMap teller-risk-model). The DEK reaches the gateway as Secret
 teller-risk-dek, and only after the Lab 83 gate says this node attested "affirming" in the last five minutes.
@@ -38,11 +39,17 @@ def make_kek() -> None:
 
 
 def wrap(dek: bytes) -> bytes:
-    return aes_key_wrap(KEK.read_bytes(), dek)
+    if KEK.exists():
+        return aes_key_wrap(KEK.read_bytes(), dek)
+    from attest import hsm  # Lab 87: the KEK lives in the HSM; we only see the wrapped result
+    return hsm.wrap_dek(dek)
 
 
 def unwrap(wrapped: bytes) -> bytes:
-    return aes_key_unwrap(KEK.read_bytes(), wrapped)
+    if KEK.exists():
+        return aes_key_unwrap(KEK.read_bytes(), wrapped)
+    from attest import hsm
+    return hsm.unwrap_dek(wrapped)
 
 
 def encrypt(name: str) -> None:

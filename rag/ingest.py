@@ -26,7 +26,7 @@ from rag.chunk import chunks
 from rag.parse import SUPPORTED, parse
 from rag.sandbox import parse_in_sandbox
 from apps.gateway.pii import redact
-from rag.sign import key_path, sign_chunk, signer_for
+from rag.sign import has_private, sign_chunk, signer_for
 
 DEFAULT_LABELS = {"department": "unknown", "classification": "internal", "allowed_roles": ["staff"]}
 
@@ -90,7 +90,7 @@ async def ingest(folder: Path, source: str, sandbox: bool = False, redact_pii: b
         } for n, (text, vector) in enumerate(zip(pieces, vectors, strict=True))]
         # Lab 42: sign every chunk, then check it exactly as Teller will. A refused document is not stored.
         key_id = signer_for(labels["department"], source)
-        if not key_path(key_id).exists():
+        if not has_private(key_id):  # Lab 87: a key file, or a key in the HSM
             print(f"{doc_id:<40} {'-':>6}  {source:<8} refused: no key {key_id} (run just sign-keys)")
             continue
         rows = [sign_chunk(row, key_id) for row in rows]

@@ -41,6 +41,14 @@ def keygen() -> None:
     print(f"key {KID}: {KEY} (private, stays here); public half in {REGISTRY.name}")
 
 
+def load_key():
+    """The approver's key: the file until Lab 87, then the key inside the HSM (same key, same public half)."""
+    if KEY.exists():
+        return serialization.load_pem_private_key(KEY.read_bytes(), password=None)
+    from attest.hsm import HsmKey
+    return HsmKey(KID)
+
+
 def pending(session: str, user: str) -> dict:
     reply = httpx.get(f"{TELLER}/v1/agent/pending", params={"session_id": session},
                       headers={"X-Halcyon-User": user}, timeout=30)
@@ -67,7 +75,7 @@ def main(argv: list[str]) -> None:
         if not waiting:
             sys.exit("nothing is waiting for approval in this conversation")
         print(f"{approver} approves {waiting['tool']} {json.dumps(waiting['args'])} in {session}")
-        private = serialization.load_pem_private_key(KEY.read_bytes(), password=None)
+        private = load_key()
         token = approvals.sign(private, KID, approver, session, waiting["tool"], waiting["args"])
         result = resume(session, approver, token)
         print(json.dumps({k: result.get(k) for k in ("answer", "tool_calls", "pending_approval")}, indent=2))

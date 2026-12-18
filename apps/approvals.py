@@ -40,12 +40,18 @@ def fingerprint(args: dict) -> str:
     return prompt_sha256(json.dumps(args, sort_keys=True))
 
 
-def sign(private: Ed25519PrivateKey, kid: str, approver: str, thread: str, tool: str, args: dict) -> str:
+def sign(private, kid: str, approver: str, thread: str, tool: str, args: dict) -> str:
     now = int(time.time())
     claims = {"iss": ISSUER, "aud": AUDIENCE, "sub": approver, "iat": now, "exp": now + LIFETIME_S,
               "jti": str(uuid.uuid4()), "thread": thread, "tool": tool, "args": args,
               "args_sha256": fingerprint(args)}
-    return jwt.encode(claims, private, algorithm="EdDSA", headers={"kid": kid})
+    if isinstance(private, Ed25519PrivateKey):
+        return jwt.encode(claims, private, algorithm="EdDSA", headers={"kid": kid})
+    # Lab 87: a key inside the HSM can't be handed to PyJWT. Build the same token and let the HSM sign it.
+    header = {"alg": "EdDSA", "kid": kid, "typ": "JWT"}
+    signing_input = f"{b64u(json.dumps(header, separators=(',', ':')).encode())}." \
+                    f"{b64u(json.dumps(claims, separators=(',', ':')).encode())}"
+    return f"{signing_input}.{b64u(private.sign(signing_input.encode()))}"
 
 
 def registry() -> dict:
