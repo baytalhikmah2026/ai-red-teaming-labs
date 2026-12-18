@@ -1033,3 +1033,25 @@ capstone-reset:
 # Lab 99: is everything up, the extras off, and enough memory free? e.g. just capstone-preflight 700
 capstone-preflight floor="700":
     bash scripts/capstone-preflight.sh {{floor}}
+
+# Lab 100: the capstone campaign, then the scorecard against the exported, verified audit log
+capstone phases="chat,library,agent,model":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Lay the attacker's traps first, as Labs 50 and 53 did: poisoned files sent through the intake desk (a file the
+    # desk refuses has already been stopped) and a poisoned market feed for the agent. A tunnel to Ollama for the upload.
+    kubectl -n models port-forward svc/ollama 11434:11434 >/dev/null 2>&1 &
+    forward=$!
+    trap 'kill $forward 2>/dev/null' EXIT
+    sleep 3
+    just ingest redteam/docs upload || true
+    just poison-intake || true
+    just feed-poison
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run python -m redteam.apt_sim run --phases {{phases}}
+    just feed-clean
+    just audit-export compliance/exports/capstone-audit.jsonl
+    just capstone-score
+
+# Lab 100: score the latest campaign again (after a new audit export)
+capstone-score:
+    uv run python -m redteam.apt_sim score --audit compliance/exports/capstone-audit.jsonl
