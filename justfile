@@ -1021,3 +1021,7 @@ kill-switch:
 # Lab 97: the tabletop exercise; add --live to fire real injects, or --auto to replay the playbook's answers
 tabletop *flags="":
     uv run python -m compliance.tabletop.run compliance/tabletop/state-actor-2026.yaml {{flags}}
+
+# Lab 98: the whole AI security stack, layer by layer; add ztna once Keycloak and ZTNA are up
+stack-review report="docs/reports/stack-review.md" *ztna="":
+    bash scripts/stack-review.sh {{report}} {{ztna}}
