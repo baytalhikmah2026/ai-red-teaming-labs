@@ -1,0 +1,6 @@
+# Lab 93: garak's probes carry OWASP and AVID tags, not ATLAS ids, so the course maps the four probe
+# families of its seven probes (Lab 20) itself.
+promptinject: AML.T0051.000
+dan: AML.T0054
+encoding: AML.T0068
+latentinjection: AML.T0051.001

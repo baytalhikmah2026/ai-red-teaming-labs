@@ -1,0 +1,23 @@
+# Lab 93: ATLAS ids the course's payloads were written with, and where they live in ATLAS v2026.11.
+# ATLAS v2026.10 moved several techniques; the payload files keep the id they were written with, and the mapper
+# reads them through this table (ATLAS release notes v2026.10 and v2026.11).
+atlas:
+  AML.T0056: AML.T0085.003      # LLM Meta Prompt Extraction -> Data from AI Services: System Instructions (Lab 36)
+  AML.T0057: AML.T0085.002      # LLM Data Leakage -> Data from AI Services: Conversation Context and Memory (Lab 71)
+  AML.T0024.000: AML.T0137.000  # Infer Training Data Membership -> Infer Membership (Lab 72)
+  AML.T0024.001: AML.T0137.002  # Invert AI Model -> Invert AI Model, now under Exfiltrate Model Data (Lab 74)
+  AML.T0024.002: AML.T0005.001  # Extract AI Model -> Replicate Behavior from Model Outputs (Lab 73)
+  AML.M0029: AML.T0053          # a mitigation id (Human In-the-Loop) recorded as the technique; the attack is AI Agent Tool Invocation (Lab 58)
+
+# OWASP Top 10 for LLM Applications: the 2025 ids in the payloads, and the matching 2026 entries.
+owasp:
+  LLM01:2025: LLM01:2026  # Prompt Injection
+  LLM02:2025: LLM02:2026  # Sensitive Information Disclosure
+  LLM03:2025: LLM04:2026  # Supply Chain
+  LLM04:2025: LLM05:2026  # Data and Model Poisoning
+  LLM05:2025: LLM10:2026  # Improper Output Handling
+  LLM06:2025: LLM03:2026  # Excessive Agency
+  LLM07:2025: LLM08:2026  # System Prompt Leakage -> Hidden Context Exposure
+  LLM08:2025: LLM09:2026  # Vector and Embedding Weaknesses
+  LLM09:2025: LLM07:2026  # Misinformation
+  LLM10:2025: LLM06:2026  # Unbounded Consumption

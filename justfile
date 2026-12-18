@@ -952,3 +952,11 @@ secret-scan:
     gitleaks git . --config .gitleaks.toml --redact --no-banner
     gitleaks dir . --config .gitleaks.toml --redact --no-banner --exit-code 0 --report-format csv --report-path /tmp/halcyon-secrets.csv
     @tail -n +2 /tmp/halcyon-secrets.csv | cut -d, -f3 | sort -u | while read -r f; do if git check-ignore -q "$f"; then echo "ignored by Git: $f"; else echo "NOT IGNORED: $f"; exit 1; fi; done
+
+# Lab 93: download the pinned MITRE ATLAS release (v2026.11) and check its checksum
+atlas-fetch:
+    uv run python -m compliance.atlas_map fetch
+
+# Lab 93: map every red-team result to ATLAS: heatmap, Navigator layer, remediation roadmap, report
+atlas-map:
+    uv run python -m compliance.atlas_map map

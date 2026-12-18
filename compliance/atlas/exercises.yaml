@@ -1,0 +1,8 @@
+# Lab 93: tests from Modules 8 and 9 that ran as their own scripts, not as payload files.
+# Each line: the ATLAS id used in its lab, the lab, whether the attack worked when it was first run (before),
+# and whether it still works with the course's defences on (now), with the lab that changed it.
+- {name: memorised canary in a fine-tuned model, atlas: AML.T0057, lab: 71, before: 1, now: 0, fixed_by: "Lab 75 DP-SGD (canaries forgotten)"}
+- {name: membership inference on the risk model, atlas: AML.T0024.000, lab: 72, before: 1, now: 0, fixed_by: "Lab 75 DP-SGD (advantage +0.03)"}
+- {name: model extraction through /v1/risk/score, atlas: AML.T0024.002, lab: 73, before: 1, now: 1, fixed_by: "Lab 80 blocks the fast thief; a slow, realistic one still copies the model"}
+- {name: gradient inversion (DLG) on shared gradients, atlas: AML.T0024.001, lab: 74, before: 1, now: 1, fixed_by: "open: exact at batch 1; Lab 77 shares only averaged updates"}
+- {name: secret leaving through the agent's web fetch, atlas: AML.T0086, lab: 89, before: 1, now: 0, fixed_by: "Lab 89 egress inspector (403)"}
