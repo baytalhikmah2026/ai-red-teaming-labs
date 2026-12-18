@@ -1,0 +1,47 @@
+# Lab 94: Halcyon's AI systems, as the EU AI Act sees them (one entry per system).
+# compliance/ai_act.py classifies each one and collects its evidence; OPA's policy decides if a release may go.
+- id: teller-chat
+  name: Teller staff assistant (chat and library questions)
+  routes: [/v1/chat, /v1/rag/ask]
+  purpose: Answer bank staff's questions about policies, procedures and the document library.
+  users: Halcyon staff
+  interacts_with_people: true
+  practices: []          # Art. 5 prohibited practices it uses (none)
+  annex_iii: null        # not an Annex III use
+  transparency: {file: apps/webui/index.html, text: "Teller is an AI assistant"}
+  atlas_techniques: [AML.T0051, AML.T0051.000, AML.T0051.001, AML.T0054, AML.T0068, AML.T0077, AML.T0085.003]
+
+- id: trading-agent
+  name: Treasury agent (market notes, trade proposals for human approval)
+  routes: [/v1/agent/run]
+  purpose: Prepare market notes and propose trades; every trade needs a signed human approval (Labs 58, 65).
+  users: Halcyon treasury staff
+  interacts_with_people: true
+  practices: []
+  annex_iii: null
+  transparency: {file: apps/webui/index.html, text: "Teller is an AI assistant"}
+  atlas_techniques: [AML.T0053, AML.T0098, AML.T0099, AML.T0086, AML.T0034.002, AML.T0080.001]
+
+- id: risk-scorer
+  name: Customer risk model (/v1/risk/score)
+  routes: [/v1/risk/score]
+  purpose: Score customers' credit risk to support lending decisions by the credit team.
+  users: Halcyon credit officers (role credit)
+  interacts_with_people: false
+  decides_about_people: true
+  practices: []
+  annex_iii: "5(b)"      # creditworthiness of natural persons / credit scoring
+  transparency: null
+  atlas_techniques: [AML.T0005.001, AML.T0137.000, AML.T0137.002, AML.T0137.003, AML.T0040]
+  # Art. 9: an open finding stays open until someone with authority decides how it's treated, and by when
+  accepted_risks:
+    - technique: AML.T0005.001
+      decision: mitigate
+      owner: Head of Model Risk
+      review_by: 2027-03-31
+      note: add request-spacing to the Lab 80 detector; until then, weekly review of teller_extraction_score
+    - technique: AML.T0137.002
+      decision: accept
+      owner: Head of Model Risk
+      review_by: 2027-03-31
+      note: gradients never leave the bank (Lab 77 shares only averaged updates); recheck if training is shared

@@ -44,6 +44,20 @@ jobs:
       - name: Red-team Teller, break the build on any success
         run: uv run --only-group ci python -m redteam.ci_gate
 
+      # Lab 94: the EU AI Act compliance gate (OPA), after the attacks so it can read their result
+      - name: Install OPA 1.23.3
+        run: |
+          case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+          base=https://github.com/open-policy-agent/opa/releases/download/v1.23.3
+          curl -fsSLO "$base/opa_linux_${arch}_static"
+          curl -fsSL "$base/opa_linux_${arch}_static.sha256" | sha256sum -c
+          install -m 0755 "opa_linux_${arch}_static" /usr/local/bin/opa
+
+      - name: EU AI Act compliance gate
+        run: |
+          uv run --only-group ci python -m compliance.ai_act
+          opa eval --fail-defined --format raw -d compliance/policy -i compliance/out/ai-act-input.json "data.halcyon.ai_act.deny[x]"
+
       - name: Show the report
         if: always()
         run: cat redteam/results/ci-report.md

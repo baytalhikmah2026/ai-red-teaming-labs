@@ -960,3 +960,23 @@ atlas-fetch:
 # Lab 93: map every red-team result to ATLAS: heatmap, Navigator layer, remediation roadmap, report
 atlas-map:
     uv run python -m compliance.atlas_map map
+
+# Lab 94: install Open Policy Agent 1.23.3 (one static file, checksum checked) into ~/.local/bin
+opa-install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+    cd "$(mktemp -d)"
+    base=https://github.com/open-policy-agent/opa/releases/download/v1.23.3
+    curl -fsSLO "$base/opa_linux_${arch}_static"
+    curl -fsSL "$base/opa_linux_${arch}_static.sha256" | sha256sum -c
+    install -m 0755 "opa_linux_${arch}_static" ~/.local/bin/opa
+    opa version | head -1
+
+# Lab 94: classify Halcyon's AI systems under the EU AI Act and write the assessment + technical documentation
+ai-act:
+    uv run python -m compliance.ai_act
+
+# Lab 94: the compliance gate: OPA says why a release must stop, or nothing at all
+compliance-gate: ai-act
+    opa eval --fail-defined --format raw -d compliance/policy -i compliance/out/ai-act-input.json "data.halcyon.ai_act.deny[x]"

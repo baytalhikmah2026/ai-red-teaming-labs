@@ -38,3 +38,5 @@ privacy/models/
 privacy/out/
 # Lab 81: sealed files, reports and attestation results are made on each machine
 attest/out/
+# Lab 94: the AI Act gate input is regenerated on every run
+compliance/out/

@@ -11,3 +11,5 @@ button { justify-self: start; padding: 0.5rem 1.2rem; border: 0; border-radius: 
 .status { color: #5b6b7a; min-height: 1.2rem; }
 .answer { background: #fff; border: 1px solid #dde3e8; border-radius: 6px; padding: 0.5rem 1rem; min-height: 2rem; }
 .sources { color: #5b6b7a; font-size: 0.9rem; }
+/* Lab 94: the AI notice under the heading */
+.notice { font-size: 0.9em; color: #555; }
