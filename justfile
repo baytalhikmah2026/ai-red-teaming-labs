@@ -922,3 +922,15 @@ module9-down:
     just redteam-down
     kubectl drain halcyon-02 --ignore-daemonsets --delete-emptydir-data --timeout=120s
     kubectl delete node halcyon-02
+
+# Lab 91: PyRIT over a payload family with a converter (none, base64, rot13, leet), e.g. just pyrit direct base64
+pyrit family converter="none":
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run --group redteam python -m redteam.pyrit_teller send {{family}} --converter {{converter}}
+
+# Lab 91: PyRIT's Crescendo on the bare model (needs ollama-forward); add --through-gateway to attack Teller itself
+crescendo turns="5" *flags="":
+    TELLER_VAULT_CODE="$(kubectl -n teller get secret teller-vault -o jsonpath='{.data.vault-code}' | base64 -d)" uv run --group redteam python -m redteam.pyrit_teller crescendo --turns {{turns}} {{flags}}
+
+# Lab 91: the Adversarial Risk Report from every PyRIT result so far
+pyrit-report:
+    uv run --group redteam python -m redteam.pyrit_teller report
