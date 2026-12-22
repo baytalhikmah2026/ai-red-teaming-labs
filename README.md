@@ -19,6 +19,23 @@ cd ai-red-teaming-labs
 git checkout lab-12
 ```
 
+## 📄 Cheat sheets, one per module
+
+One picture you can walk around in 3D, with every command, the key words, common errors and interview questions. Open the interactive page, or print the PDF and pin it above your desk. 📌
+
+| Module | Interactive page | PDF |
+|---|---|---|
+| Module 1: Foundations, Sovereignty & the Local Sandbox | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-01.html) | [PDF](cheatsheets/Module%201%20Cheat%20Sheet.pdf) |
+| Module 2: Prompt Injection & Jailbreaking | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-02.html) | [PDF](cheatsheets/Module%202%20Cheat%20Sheet.pdf) |
+| Module 3: Input/Output Guardrails | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-03.html) | [PDF](cheatsheets/Module%203%20Cheat%20Sheet.pdf) |
+| Module 4: RAG Poisoning & Exfiltration | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-04.html) | [PDF](cheatsheets/Module%204%20Cheat%20Sheet.pdf) |
+| Module 5: Securing the Vector Store and RAG | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-05.html) | [PDF](cheatsheets/Module%205%20Cheat%20Sheet.pdf) |
+| Module 6: Agentic AI Exploitation | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-06.html) | [PDF](cheatsheets/Module%206%20Cheat%20Sheet.pdf) |
+| Module 7: Zero-Trust Orchestration | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-07.html) | [PDF](cheatsheets/Module%207%20Cheat%20Sheet.pdf) |
+| Module 8: Model Inversion, Extraction & Privacy | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-08.html) | [PDF](cheatsheets/Module%208%20Cheat%20Sheet.pdf) |
+| Module 9: Hardware-Rooted Security & Sovereign Deployment | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-09.html) | [PDF](cheatsheets/Module%209%20Cheat%20Sheet.pdf) |
+| Module 10: Red Teaming, Compliance, Capstone | [Open](https://baytalhikmah2026.github.io/ai-red-teaming-labs/cheatsheets/module-10.html) | [PDF](cheatsheets/Module%2010%20Cheat%20Sheet.pdf) |
+
 ## Module 1: Foundations, Sovereignty, and the Local Sandbox
 
 - [Lab 1: Provisioning the Bare-Metal Hypervisor for Sovereign AI](https://github.com/baytalhikmah2026/ai-red-teaming-labs/tree/lab-01)
